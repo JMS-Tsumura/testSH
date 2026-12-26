@@ -40,7 +40,9 @@ const setDays = () => { D.days = D.days.map(d => ({ ...d, ...U.days[d.date] }));
 const live = l => l.filter(x => !x.deleted);
 const byId = (base, mine) => { const m = new Map(base.map(x => [x.id, x])); mine.forEach(x => m.set(x.id, x)); return live([...m.values()]); };
 const places = () => byId(D.places, U.places);
-const place = id => places().find(p => p.id === id);
+// 地図にいつも出す目印。宿は公開するファイルに書かず、受け取った予定ファイルの中の mark: 'hotel' から出す
+const marks = () => [...places().filter(p => p.mark === 'hotel'), ...D.marks];
+const place = id => places().find(p => p.id === id) || D.marks.find(p => p.id === id);
 const bookings = () => byId(D.bookings, U.bookings);
 const recs = () => live(R).sort((a, b) => (b.date + b.at).localeCompare(a.date + a.at));
 function plan(day) {
@@ -198,13 +200,22 @@ async function locate() {
   }
   gotMe(p); if (S.tab !== 'places') return;
   // 動いたら追いかける。行き先の画面を離れたら止める
-  if (watching === null) watching = navigator.geolocation.watchPosition(q => { if (S.tab !== 'places') return stopWatch(); if (gotMe(q) && $('#sheet').hidden && $('#full').hidden) S.view === 'map' ? mapDraw() : render(true); }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 });
+  startWatch();
   M = null; render(); toast(far() ? 'いまは旅先から離れています。現地で押すと、近い順の色が付きます。' : `現在地が分かりました。誤差は約${Math.round(S.me.acc)}mです。`);
 }
+const startWatch = () => {
+  if (watching === null) watching = navigator.geolocation.watchPosition(q => { if (S.tab !== 'places') return stopWatch(); if (gotMe(q) && $('#sheet').hidden && $('#full').hidden) S.view === 'map' ? mapDraw() : render(true); }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 });
+};
 const stopWatch = () => { if (watching !== null) { navigator.geolocation.clearWatch(watching); watching = null; } };
 
 /* ---------- 地図。川、通り、駅はアプリの中に持ち、電波がなくても描ける ---------- */
-let M = null, mapPins = [];
+let M = null, mapPins = [], mapMarks = [];
+const MARK = {
+  hotel: ['#c2185b', '宿', 'M-9 -6V7M-9 3H9M9 7V0A3 3 0 0 0 6 -3H-2V3M-5.500 -1.500h.1'],
+  air: ['#1c4fa0', '虹橋空港', 'M0 -10V9M0 -3L-10 3M0 -3L10 3M0 6L-4 9M0 6L4 9'],
+  hq: ['#d1450a', '虹橋駅', 'M-6 -8H6A2 2 0 0 1 8 -6V4H-8V-6A2 2 0 0 1 -6 -8ZM-8 -1H8M-4 1.500h.1M4 1.500h.1M-5 5L-8 9M5 5L8 9'],
+  sz: ['#5b2a9d', '蘇州駅', 'M0 -10V-7M-5 -4L0 -7L5 -4M-3.500 -4V0M3.500 -4V0M-8 1L-5 0H5L8 1M-5 1V8M5 1V8M-9 8H9M0 8V4']
+};
 const mx = lo => lo / 360, my = la => (1 - Math.asinh(Math.tan(la * Math.PI / 180)) / Math.PI) / 2;
 const TC = ['#10231f', '#0b6b57', '#1c6fd0', '#b05a00'];
 function mapFit(pts, c) {
@@ -241,7 +252,7 @@ function mapZoom(f, x, y) {
   M = { k, x: gx - (x - c.clientWidth / 2) / k, y: gy - (y - c.clientHeight / 2) / k };
 }
 function mapTap([x, y]) {
-  const hit = mapPins.map(p => [Math.hypot(p.x - x, p.y - y), p]).filter(a => a[0] < 26).sort((a, b) => a[0] - b[0]).slice(0, 4);
+  const hit = [...mapMarks, ...mapPins].map(p => [Math.hypot(p.x - x, p.y - y), p]).filter(a => a[0] < (a[1].mark ? 30 : 26)).sort((a, b) => a[0] - b[0]).slice(0, 4);
   $('#mapcard').innerHTML = hit.map(([, { p }]) => { const m = distTo(p); return `<button data-a="place" data-v="${p.id}"><b>${esc(p.ja)}</b><span>${m === null ? esc(p.type || '') : dtext(m)}${posOf(p).rough ? '（位置はおおよそ）' : ''}</span></button>`; }).join('');
 }
 function mapDraw() {
@@ -262,13 +273,31 @@ function mapDraw() {
     g.setLineDash([6, 6]); g.lineWidth = 1.5; [500, 1000, 2000].forEach((m, i) => { g.strokeStyle = TC[i + 1]; g.beginPath(); g.arc(x, y, m * ppm, 0, 7); g.stroke(); }); g.setLineDash([]);
     if (S.me.acc) { g.fillStyle = 'rgba(28,111,208,.14)'; g.beginPath(); g.arc(x, y, Math.max(10, S.me.acc * ppm), 0, 7); g.fill(); }
   }
-  mapPins = shown().map(p => ({ p, q: posOf(p) })).filter(o => o.q).map(o => ({ p: o.p, x: X(o.q.at[1]), y: Y(o.q.at[0]), t: tier(distTo(o.p)) })).filter(o => o.x > -20 && o.y > -20 && o.x < w + 20 && o.y < h + 20);
+  mapPins = shown().filter(p => !p.mark).map(p => ({ p, q: posOf(p) })).filter(o => o.q).map(o => ({ p: o.p, x: X(o.q.at[1]), y: Y(o.q.at[0]), t: tier(distTo(o.p)) })).filter(o => o.x > -20 && o.y > -20 && o.x < w + 20 && o.y < h + 20);
+  // 目印は絞り込みと拡大に関係なくいつも出す。画面の外にあるときは、端に寄せて向きを矢印で示す
+  const R = 17, x0 = R + 7, y0 = R + 7, x1 = w - 90, y1 = h - 72, put = [];
+  mapMarks = marks().filter(posOf).map(p => { const a = posOf(p).at; return { p, mark: MARK[p.mark], rx: X(a[1]), ry: Y(a[0]) }; }).map(o => ({ ...o, x: Math.min(x1, Math.max(x0, o.rx)), y: Math.min(y1, Math.max(y0, o.ry)) })).map(o => ({ ...o, out: o.rx < 4 || o.ry < 4 || o.rx > w - 4 || o.ry > h - 4 }));
+  for (const o of mapMarks) {
+    if (!o.out) { o.x = o.rx; o.y = o.ry; }
+  }
+  // 重なるときは、画面の中の目印を先に置き、あとの目印をずらす
+  mapMarks.sort((a, b) => a.out - b.out);
+  for (const o of mapMarks) { let i = 0; const ox = o.x, oy = o.y; while (put.some(q => Math.hypot(q.x - o.x, q.y - o.y) < 2 * R + 5) && i++ < 24) { const s = Math.ceil(i / 2) * (2 * R + 6) * (i % 2 ? 1 : -1), side = ox <= x0 || ox >= x1; o.x = side ? ox : Math.min(x1, Math.max(x0, ox + s)); o.y = side ? Math.min(y1, Math.max(y0, oy + s)) : oy; } put.push(o); box.push([o.x - R - 2, o.y - R - 2, 2 * R + 4, 2 * R + 4]); }
   mapPins.forEach(o => box.push([o.x - 9, o.y - 9, 18, 18]));
+  for (const o of mapMarks) { const t = o.mark[1]; g.font = '700 13px ' + F; const a = g.measureText(t).width, side = [[o.x + R + 5, o.y + 5], [o.x - R - 7 - a, o.y + 5]], at = [...(o.out && o.rx > o.x ? side.reverse() : side), [o.x - a / 2, o.y + R + 15], [o.x - a / 2, o.y - R - 6]].find(q => free(q[0], q[1] - 12, a + 2, 16)); o.label = at || side[0]; box.push([o.label[0], o.label[1] - 12, a, 16]); }
   const chain = mapPins.slice().sort((a, b) => (a.t || 9) - (b.t || 9));
   for (const o of chain) { const n = o.p.ja.replace(/（.*?）/g, ''); g.font = '700 12px ' + F; const a = g.measureText(n).width; text(n, o.x + 12, o.y + 4, TC[o.t], '700 12px ' + F) || text(n, o.x - 14 - a, o.y + 4, TC[o.t], '700 12px ' + F) || text(n, o.x - a / 2, o.y + 23, TC[o.t], '700 12px ' + F) || text(n, o.x - a / 2, o.y - 13, TC[o.t], '700 12px ' + F); }
   for (const s of D.map.st) { const x = X(s.at[1]), y = Y(s.at[0]); if (x < 0 || y < 0 || x > w || y > h) continue; g.fillStyle = '#6b5b95'; g.fillRect(x - 3.5, y - 3.5, 7, 7); if (ppm > .02) text(s.n + (s.n.endsWith('站') ? '' : '駅'), x + 7, y + 4, '#5a4a86', '500 11px ' + F); }
   if (ppm > .035) for (const v of D.map.roads) for (const l of v.l) { const i = Math.floor(l.length / 4) * 2; if (text(v.n, X(l[i + 1]) - 18, Y(l[i]) + 4, '#6a756f', '500 11px ' + F)) break; }
   for (const o of mapPins.slice().sort((a, b) => (b.t || 9) - (a.t || 9))) { g.beginPath(); g.arc(o.x, o.y, 8, 0, 7); g.fillStyle = TC[o.t]; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke(); }
+  for (const o of mapMarks) {
+    const [col, name, art] = o.mark;
+    if (o.out || Math.hypot(o.rx - o.x, o.ry - o.y) > 3) { const a = Math.atan2(o.ry - o.y, o.rx - o.x), t = R + 8; g.fillStyle = col; g.beginPath(); g.moveTo(o.x + Math.cos(a) * t, o.y + Math.sin(a) * t); g.lineTo(o.x + Math.cos(a + .5) * R, o.y + Math.sin(a + .5) * R); g.lineTo(o.x + Math.cos(a - .5) * R, o.y + Math.sin(a - .5) * R); g.fill(); }
+    g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath();
+    g.roundRect ? g.roundRect(o.x - R, o.y - R, 2 * R, 2 * R, 9) : g.rect(o.x - R, o.y - R, 2 * R, 2 * R); g.stroke(); g.fill();
+    g.save(); g.translate(o.x, o.y); g.lineWidth = 2.2; g.stroke(new Path2D(art)); g.restore();
+    text(name, ...o.label, col, '700 13px ' + F, true);
+  }
   if (S.me) { const x = X(S.me.at[1]), y = Y(S.me.at[0]); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = '#e0245e'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); text('現在地', x - 18, y - 15, '#b3123f', '700 13px ' + F, true); }
   const len = [100, 200, 500, 1000, 2000, 5000, 10000, 20000].find(m => m * ppm > 50) || 20000, sx = 12, sy = h - 26;
   g.lineWidth = 2; g.strokeStyle = '#10231f'; g.beginPath(); g.moveTo(sx, sy - 5); g.lineTo(sx, sy); g.lineTo(sx + len * ppm, sy); g.lineTo(sx + len * ppm, sy - 5); g.stroke(); text(len < 1000 ? len + 'm' : len / 1000 + 'km', sx + 4, sy - 6, '#10231f', '700 12px ' + F, true);
@@ -447,13 +476,15 @@ async function receive(file) {
     const good = (l, ks) => arr(l).filter(x => isStr(x, ks));
     const merge = (cur, add) => { const m = new Map(cur.map(x => [x.id, x])); add.forEach(x => m.set(x.id, x)); return [...m.values()]; };
     U.items = merge(U.items, good(j.items, ['title', 'zh', 'addr', 'time', 'note', 'place', 'tag', 'pos']).filter(x => dayOf(x.day)));
+    const okAt = a => Array.isArray(a) && a.length === 2 && a.every(Number.isFinite) && Math.abs(a[0]) <= 85 && Math.abs(a[1]) <= 180;
+    arr(j.places).forEach(p => { if (!okAt(p.at)) delete p.at; });
     U.places = merge(U.places, good(j.places, ['ja', 'zh', 'addr', 'city', 'type', 'station', 'hours', 'booking', 'note']));
     U.bookings = merge(U.bookings, good(j.bookings, ['title', 'zh', 'addr']).filter(b => !b.lines || Array.isArray(b.lines)));
     if (j.edits && typeof j.edits === 'object') for (const k in j.edits) if (/^[\w-]{1,60}$/.test(k)) U.edits[k] = { ...U.edits[k], ...j.edits[k] };
     if (j.notes && typeof j.notes === 'object') for (const k in j.notes) if (/^[\w-]{1,60}$/.test(k) && !U.notes[k]) U.notes[k] = j.notes[k];
     if (j.days && typeof j.days === 'object') for (const k in j.days) if (dayOf(k) && isStr(j.days[k] || {}, ['city', 'rain'])) U.days[k] = { city: j.days[k].city, rain: j.days[k].rain };
     if (j.pnotes && typeof j.pnotes === 'object') for (const k in j.pnotes) if (/^[\w-]{1,60}$/.test(k) && typeof j.pnotes[k] === 'string' && !U.pnotes[k]) U.pnotes[k] = j.pnotes[k];
-    if (j.ats && typeof j.ats === 'object') for (const k in j.ats) { const a = j.ats[k]; if (/^[\w-]{1,60}$/.test(k) && Array.isArray(a) && a.length === 2 && a.every(Number.isFinite) && Math.abs(a[0]) <= 85 && Math.abs(a[1]) <= 180 && !U.ats[k]) U.ats[k] = a; }
+    if (j.ats && typeof j.ats === 'object') for (const k in j.ats) { const a = j.ats[k]; if (/^[\w-]{1,60}$/.test(k) && okAt(a) && !U.ats[k]) U.ats[k] = a; }
     setDays(); await saveU(); S.tab = 'today'; render(); return toast('予定と予約を受け取りました。');
   }
   if (j.kind !== 'records') return toast('このファイルは読めませんでした。');
@@ -485,7 +516,7 @@ const A = {
   unfilter: () => { S.pday = S.show = ''; M = null; render(); },
   locate, mall: () => { mapAll($('#map')); mapDraw(); }, mnear: () => { mapNear($('#map')); mapDraw(); }, mzoom: v => { mapZoom(+v); mapDraw(); },
   here: async v => { if (!navigator.geolocation) return toast('このiPhoneでは現在地を使えません。'); toast('現在地を調べています。'); let q; try { q = await ask({ enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 }); } catch (e) { return toast('現在地が分かりませんでした。位置情報の許可を確かめてください。'); } const old = U.ats[v]; U.ats[v] = [+q.coords.latitude.toFixed(5), +q.coords.longitude.toFixed(5)]; await saveU(); toast(`いまいる所を位置にしました。誤差は約${Math.round(q.coords.accuracy)}mです。`, () => { if (old) U.ats[v] = old; else delete U.ats[v]; return saveU(); }); },
-  tab: v => { S.tab = v; if (v !== 'places') stopWatch(); if (v === 'today' && dayOf(today())) S.day = today(); render(); },
+  tab: v => { S.tab = v; if (v !== 'places') stopWatch(); else if (S.me) startWatch(); if (v === 'today' && dayOf(today())) S.day = today(); render(); },
   day: v => { S.day = v; render(); },
   city: v => { S.city = v; M = null; render(true); }, type: v => { S.type = v; M = null; render(true); }, pday: v => { S.pday = v; render(true); },
   wcat: v => { S.wcat = v; S.word = null; render(); }, word: v => { S.word = v; render(); }, rec: v => { S.rec = v; render(); },
@@ -558,7 +589,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#full').hidden) A.unfull(); else if (!$('#sheet').hidden) A.close(); } });
 // 画面に戻ったとき、日付が変わっていれば今日へ進める
 let seen = today();
-document.addEventListener('visibilitychange', () => { if (document.hidden) return stopWatch(); if (!D) return; if (today() !== seen) { seen = today(); if (dayOf(seen)) S.day = seen; } if (S.tab === 'today' && $('#sheet').hidden) render(true); S.reg?.update().catch(() => {}); net(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return stopWatch(); if (!D) return; if (today() !== seen) { seen = today(); if (dayOf(seen)) S.day = seen; } if (S.tab === 'places' && S.me) startWatch(); if (S.tab === 'today' && $('#sheet').hidden) render(true); S.reg?.update().catch(() => {}); net(); });
 addEventListener('online', () => { if (D && db) net(); });
 setInterval(() => { if (D && S.tab === 'today' && !document.hidden && $('#sheet').hidden && $('#full').hidden) render(true); }, 60000);
 
