@@ -30,7 +30,7 @@ const del = (s, k) => tx(s, 'readwrite', o => o.delete(k));
 /* ---------- 状態。本人が入れたもの(U)は data.json と別に持ち、更新しても消さない ---------- */
 let D, R = [];
 let U = { edits: {}, items: [], places: [], bookings: [], notes: {}, checks: {}, days: {}, rate: null, pnotes: {}, net: {} };
-const S = { tab: 'today', day: null, city: '', type: '', pday: '', indoor: false, wcat: '食べる', word: null, rec: 'all' };
+const S = { tab: 'today', day: null, city: '', type: '', pday: '', show: '', wcat: '食べる', word: null, rec: 'all' };
 const saveU = () => put('kv', U, 'user').catch(fail);
 const fail = e => { console.error(e); toast('保存できませんでした。iPhoneの空き容量を確かめてください。'); };
 // 為替: 自分で入れた値 → 自動で取った値 → 最初から入っている値
@@ -123,10 +123,10 @@ ${d.rain ? `<div class="pad"><h2>雨の日、疲れた日は</h2><p>${esc(d.rain
   },
   places() {
     const inDay = S.pday && new Set(plan(S.pday).map(x => x.place));
-    const l = places().filter(p => (!S.city || p.city === S.city) && (!S.type || p.type === S.type) && (!inDay || inDay.has(p.id)) && (!S.indoor || p.indoor));
+    const l = places().filter(p => (!S.city || p.city === S.city) && (!S.type || p.type === S.type) && (!inDay || inDay.has(p.id)) && (!S.show || p[S.show]));
     const uniq = k => [...new Set(places().map(p => p[k]).filter(Boolean))].map(v => [v, v]);
-    return `${chips('city', [['', 'すべての街'], ...uniq('city')], S.city)}${chips('type', [['', 'すべての種類'], ...uniq('type')], S.type)}${chips('pday', [['', 'いつでも'], ...D.days.map(d => [d.date, +d.date.slice(8) + '日'])], S.pday)}${chips('indoor', [['', '屋外も'], ['1', '屋内だけ']], S.indoor ? '1' : '')}
-${l.map(p => `<button class="place" data-a="place" data-v="${p.id}"><span class="row"><h3>${esc(p.ja)}</h3><span class="tag">${esc(p.city || '')} ${esc(p.type || '')}</span></span><span lang="zh-Hans">${esc(p.zh)}</span><br><span class="sub">${esc(p.hours || p.note || '')}</span>${U.pnotes[p.id] ? `<br><span class="mine">${esc(U.pnotes[p.id])}</span>` : ''}</button>`).join('') || '<p class="pad">この条件の行き先はありません。上のボタンで条件を戻してください。</p>'}`;
+    return `${chips('city', [['', 'すべての街'], ...uniq('city')], S.city)}${chips('type', [['', 'すべての種類'], ...uniq('type')], S.type)}${chips('pday', [['', 'いつでも'], ...D.days.map(d => [d.date, +d.date.slice(8) + '日'])], S.pday)}${chips('show', [['', 'すべて'], ['rec', '在住の日本人のおすすめ'], ['indoor', '屋内']], S.show)}
+${l.map(p => `<button class="place" data-a="place" data-v="${p.id}"><span class="row"><h3>${esc(p.ja)}</h3><span class="tag">${esc(p.city || '')} ${esc(p.type || '')}</span></span><span lang="zh-Hans">${esc(p.zh)}</span><br><span class="sub">${esc(p.hours || p.note || '')}</span>${p.rec ? '<br><span class="recby">在住の日本人のおすすめ</span>' : ''}${U.pnotes[p.id] ? `<br><span class="mine">${esc(U.pnotes[p.id])}</span>` : ''}</button>`).join('') || '<p class="pad">この条件の行き先はありません。上のボタンで条件を戻してください。</p>'}`;
   },
   words() {
     const l = D.phrases.filter(p => p.cat === S.wcat), w = l.find(p => p.id === S.word) || l[0];
@@ -145,9 +145,9 @@ ${l.map(p => `<button class="place" data-a="place" data-v="${p.id}"><span class=
   ready() {
     const bk = b => { const n = U.notes[b.id] || {}; return `<div class="card"><h3>${esc(b.title)}</h3>${(b.lines || []).map(t => `<p>${esc(t)}</p>`).join('')}${b.zh || b.addr ? `<p lang="zh-Hans">${esc(b.zh || '')}<br>${esc(b.addr || '')}</p>` : ''}${n.no ? `<p><span class="sub">予約番号</span> <b>${esc(n.no)}</b></p>` : ''}${n.memo ? `<p>${esc(n.memo)}</p>` : ''}<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn small" data-a="bkedit" data-v="${b.id}">${n.no ? '書き直す' : '予約番号を入れる'}</button>${b.addr ? `<button class="btn small" data-a="bkaddr" data-v="${b.id}">住所を見せる</button>` : ''}</div></div>`; };
     return `${D.notices.map(n => `<div class="next"><h2>${esc(n.title)}</h2><p>${esc(n.text)}</p><p class="sub">${n.src.map(srcLink).join('　')}</p></div>`).join('')}
+<div class="sec"><h2>困ったときの連絡先</h2></div>${D.emergency.map(([n, t, s, main]) => `<div class="card row${main ? ' main' : ''}" style="justify-content:space-between"><span><b>${esc(n)}</b><br><span class="sub">${esc(s)}</span></span><a class="btn small" href="tel:${esc(t.replace(/[^+\d]/g, ''))}">${esc(t)}</a></div>`).join('')}
 <div class="sec"><h2>予約</h2></div>${bookings().map(bk).join('')}<div class="card"><button class="btn small" data-a="bknew">予約を足す</button></div>
 ${D.lists.map(l => `<div class="sec"><h2>${esc(l.title)}</h2></div>${l.items.map(([id, t]) => `<label class="chk"><input type="checkbox" data-c="${id}"${U.checks[id] ? ' checked' : ''}><span>${esc(t)}</span></label>`).join('')}`).join('')}
-<div class="sec"><h2>困ったときの連絡先</h2></div>${D.emergency.map(([n, t, s]) => `<div class="card row" style="justify-content:space-between"><span><b>${esc(n)}</b><br><span class="sub">${esc(s)}</span></span><a class="btn small" href="tel:${esc(t.replace(/[^+\d]/g, ''))}">${esc(t)}</a></div>`).join('')}
 <div class="sec"><h2>円への換算</h2><p>1元 = ${rate()}円　<span class="sub">${esc(rateNow().date)}に確認。${esc(rateNow().src)}</span></p><div class="row" style="align-items:end"><label class="f" style="flex:1">人民元<input id="cc" inputmode="decimal" placeholder="例 100"></label><label class="f" style="flex:1">日本円<input id="cj" inputmode="decimal" placeholder="例 3000"></label></div><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn small" data-a="rate">レートを書き換える</button>${U.rate ? '<button class="btn small" data-a="rateauto">自動の値に戻す</button>' : ''}</div>${U.net.fx ? '<p class="sub" style="margin-top:8px"><a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></p>' : ''}</div>
 <div class="sec"><h2>天気と為替</h2><p>${esc(netText())}</p><p class="sub">電波があるとき、アプリを開くと自動で取ります。送るのは街の位置だけで、予定や記録は送りません。</p><button class="btn small" data-a="net" style="margin-top:8px">いま取り直す</button></div>
 ${(D.tips || []).map(g => `<div class="sec"><h2>${esc(g.title)}</h2></div>${g.items.map(t => `<div class="card"><h3>${esc(t.t)}</h3><p>${esc(t.x)}</p><p class="sub" style="margin-top:6px"><span class="tag ${t.src.official ? 'ok' : 'un'}">${t.src.official ? '公式' : '非公式'}</span> ${srcLink(t.src)}</p></div>`).join('')}`).join('')}
@@ -252,7 +252,7 @@ function openItem(id) {
 function openPlace(id) {
   const p = place(id); if (!p) return; const x = { zh: p.zh, addr: p.addr, p }, own = U.places.some(q => q.id === id);
   const src = p.src;
-  sheet(p.ja, `<p lang="zh-Hans" style="font-size:24px;font-weight:600">${esc(p.zh)}</p><p lang="zh-Hans">${esc(p.addr || '')}</p>${p.note ? `<p style="margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.note)}</p>` : ''}${U.pnotes[id] ? `<p class="mine" style="margin-top:8px">${esc(U.pnotes[id])}</p>` : ''}<dl class="kv">${[['最寄り駅', p.station], ['営業時間', p.hours], ['予約', p.booking]].map(([k, v]) => own && !v ? '' : `<dt>${k}</dt><dd>${v ? esc(v) : '<span class="tag un">未確認</span>'}</dd>`).join('')}${src ? `<dt>情報の元</dt><dd><span class="tag ${src.official ? 'ok' : 'un'}">${src.official ? '公式' : '非公式'}</span> ${srcLink(src)}</dd><dt>確認日</dt><dd>${esc(p.checked)}</dd>` : ''}</dl>${p.zh || p.addr ? `<button class="btn" data-a="paddr" data-v="${id}">住所を見せる</button>${goBtns(x)}` : ''}<div class="stack"><button class="btn" data-a="pmemo" data-v="${id}">${U.pnotes[id] ? '自分のメモを書き直す' : '自分のメモを書く'}</button></div>${own ? `<div class="stack"><button class="btn" data-a="placeedit" data-v="${id}">この場所を書き直す</button><button class="btn" data-a="placedel" data-v="${id}">この場所を消す</button></div>` : ''}${pick('pday', '予定に入れる日', dayOpts(), S.day)}`,
+  sheet(p.ja, `<p lang="zh-Hans" style="font-size:24px;font-weight:600">${esc(p.zh)}</p><p lang="zh-Hans">${esc(p.addr || '')}</p>${p.note ? `<p style="margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.note)}</p>` : ''}${U.pnotes[id] ? `<p class="mine" style="margin-top:8px">${esc(U.pnotes[id])}</p>` : ''}${p.rec ? `<div class="recbox"><b>${esc(p.rec.by)}のおすすめ</b><p>${esc(p.rec.text)}</p><a href="${esc(p.rec.url)}">もとの記事</a></div>` : ''}<dl class="kv">${[['最寄り駅', p.station], ['営業時間', p.hours], ['予約', p.booking]].map(([k, v]) => own && !v ? '' : `<dt>${k}</dt><dd>${v ? esc(v) : '<span class="tag un">未確認</span>'}</dd>`).join('')}${src ? `<dt>情報の元</dt><dd><span class="tag ${src.official ? 'ok' : 'un'}">${src.official ? '公式' : '非公式'}</span> ${srcLink(src)}</dd><dt>確認日</dt><dd>${esc(p.checked)}</dd>` : ''}</dl>${p.zh || p.addr ? `<button class="btn" data-a="paddr" data-v="${id}">住所を見せる</button>${goBtns(x)}` : ''}<div class="stack"><button class="btn" data-a="pmemo" data-v="${id}">${U.pnotes[id] ? '自分のメモを書き直す' : '自分のメモを書く'}</button></div>${own ? `<div class="stack"><button class="btn" data-a="placeedit" data-v="${id}">この場所を書き直す</button><button class="btn" data-a="placedel" data-v="${id}">この場所を消す</button></div>` : ''}${pick('pday', '予定に入れる日', dayOpts(), S.day)}`,
     `<button class="btn save" data-a="padd" data-v="${id}">この日の予定に足す</button>`);
 }
 
@@ -388,8 +388,8 @@ const A = {
   itemnew: () => sheet('予定を足す', `${field('ntitle', '名前')}${field('ntime', '時刻', '', 'type="time"')}${field('nzh', '中国語の名前（分かれば）', '', 'lang="zh-Hans"')}${field('naddr', '中国語の住所（分かれば）', '', 'lang="zh-Hans"')}${area('nnote', 'メモ')}`, '<button class="btn save" data-a="itemadd">この日に足す</button>'),
   itemadd: async () => { if (!val('ntitle')) return toast('名前を入れてください。'); U.items.push({ id: uid('i'), day: S.day, pos: last(S.day), title: val('ntitle'), time: val('ntime'), zh: val('nzh'), addr: val('naddr'), note: val('nnote') }); await saveU(); close(); render(true); },
   padd: async v => { const day = val('pday'); U.items.push({ id: uid('i'), day, pos: last(day), place: v }); await saveU(); close(); render(true); toast(`${md(day)}の予定に足しました。`); },
-  indoor: v => { S.indoor = !!v; render(true); },
-  rainy: () => { const c = wxCity(dayOf(S.day)); S.tab = 'places'; S.city = c; S.type = ''; S.pday = ''; S.indoor = true; render(); },
+  show: v => { S.show = v; render(true); },
+  rainy: () => { const c = wxCity(dayOf(S.day)); S.tab = 'places'; S.city = c; S.type = ''; S.pday = ''; S.show = 'indoor'; render(); },
   placenew: () => sheet('見つけた場所を足す', place1({}), '<button class="btn save" data-a="placeadd">足す</button>'),
   placeedit: v => sheet('場所を書き直す', place1(U.places.find(x => x.id === v)), `<button class="btn save" data-a="placeadd" data-v="${v}">保存する</button>`),
   pread: () => { const t = val('ppaste'); if (!t) return toast('コピーした文章を上の欄に貼りつけてください。'); const p = readPaste(t); if (p.zh) { $('#pzh').value = p.zh; if (!val('pja')) $('#pja').value = p.zh; } if (p.addr) $('#paddr').value = p.addr; $('#pcity').value = p.city; if (!val('pnote') && p.url) $('#pnote').value = p.url; toast(p.addr ? '名前と住所を入れました。合っているか見てください。' : p.zh ? '名前だけ入れました。住所は見つかりませんでした。' : '読み取れませんでした。下の欄に直接入れてください。'); },

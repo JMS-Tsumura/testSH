@@ -1,5 +1,5 @@
 {
- "version": "2026-12-27a",
+ "version": "2026-12-27c",
  "rate": {
   "jpy": 24.23,
   "date": "2026-12-25",
@@ -142,7 +142,12 @@
     "official": false
    },
    "checked": "2026-12-26",
-   "indoor": true
+   "indoor": true,
+   "rec": {
+    "by": "上海駐在員のエビさん（2025年12月）",
+    "text": "ハイブランドのコスメがミニサイズで買える",
+    "url": "https://note.com/wise_willet8149/n/n59984ba98bde"
+   }
   },
   {
    "id": "wukang",
@@ -160,7 +165,12 @@
     "url": "https://touch.travel.qunar.com/poi/7481933",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "rec": {
+    "by": "上海在住の安娜さん（家族の駐在で2024年から）",
+    "text": "上海の観光の7位、旧フランス租界の目印",
+    "url": "https://note.com/shanghai_ana0321/n/nc60d900e8ea9"
+   }
   },
   {
    "id": "tianzifang",
@@ -178,7 +188,12 @@
     "url": "https://touch.travel.qunar.com/poi/722972",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "rec": {
+    "by": "上海駐在員のエビさん（2025年12月）",
+    "text": "チープでかわいい雑貨を探せる",
+    "url": "https://note.com/wise_willet8149/n/n59984ba98bde"
+   }
   },
   {
    "id": "zhangyuan",
@@ -196,7 +211,12 @@
     "url": "https://touch.travel.qunar.com/poi/8604876",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "rec": {
+    "by": "上海在住の安娜さん（家族の駐在で2024年から）",
+    "text": "上海の観光の3位。比較的すいている",
+    "url": "https://note.com/shanghai_ana0321/n/ncf31ef985b25"
+   }
   },
   {
    "id": "chuan1862",
@@ -251,7 +271,12 @@
     "url": "https://wanderinchina.com/zh/destinations/shanghai/yu-garden/",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "rec": {
+    "by": "上海在住の安娜さん（家族の駐在で2024年から）",
+    "text": "上海の観光の2位。夜の灯りが幻想的",
+    "url": "https://note.com/shanghai_ana0321/n/ncf31ef985b25"
+   }
   },
   {
    "id": "shbwg-east",
@@ -307,7 +332,12 @@
     "url": "https://wglj.suzhou.gov.cn/szwhgdhlyj/yeguang/202609/6c53b9280cd0407b8f63587be1e09afc.shtml",
     "official": true
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "rec": {
+    "by": "蘇州在住の日本人の家族のブログ",
+    "text": "歴史を感じる散歩道。梅花糕の店や扇子の博物館もある",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2024/10/14/122730"
+   }
   },
   {
    "id": "shuangta",
@@ -326,7 +356,12 @@
     "official": false
    },
    "checked": "2026-12-26",
-   "indoor": true
+   "indoor": true,
+   "rec": {
+    "by": "蘇州在住の日本人の家族のブログ",
+    "text": "梅花糕、生煎、豆腐花、碧螺春のミルクティーなど",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2026/01/08/112604"
+   }
   },
   {
    "id": "shiquan",
@@ -362,7 +397,12 @@
     "url": "https://touch.travel.qunar.com/poi/704582",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "rec": {
+    "by": "上海駐在員のエビさん（2025年12月）",
+    "text": "夜は提灯の灯りが見られる",
+    "url": "https://note.com/wise_willet8149/n/n59984ba98bde"
+   }
   },
   {
    "id": "jiajia",
@@ -479,6 +519,78 @@
    "indoor": true
   },
   {
+   "id": "fy-tian",
+   "ja": "フェイユエの靴（田子坊の中）",
+   "zh": "田子坊 飞跃鞋",
+   "addr": "上海市黄浦区泰康路210弄",
+   "city": "上海",
+   "type": "靴",
+   "station": "地下鉄9号線 打浦橋駅（打浦桥）1番出口から歩いて5分ほど",
+   "hours": "",
+   "booking": "",
+   "note": "第1候補。29日に行く田子坊の中で、210弄と275弄の通りに1軒ずつあるという情報（2019年）。2026年9月の土産案内も、買う場所に田子坊を挙げている",
+   "src": {
+    "label": "Bluebird Story",
+    "url": "https://bluebird-story.com/tianzifang/",
+    "official": false
+   },
+   "checked": "2026-12-27"
+  },
+  {
+   "id": "fy-fumin",
+   "ja": "フェイユエの靴（富民路）",
+   "zh": "飞跃鞋精品专卖 富民路店",
+   "addr": "上海市静安区富民路180号",
+   "city": "上海",
+   "type": "靴",
+   "station": "",
+   "hours": "11:00〜21:30（2019年の情報）",
+   "booking": "",
+   "note": "Aura Atelierと同じ富民路。2019年の情報で、いまもあるかは未確認",
+   "src": {
+    "label": "SmartShanghai",
+    "url": "https://www.smartshanghai.com/venue/14452/culture_matters_fumin_lu",
+    "official": false
+   },
+   "checked": "2026-12-27"
+  },
+  {
+   "id": "fy-anfu",
+   "ja": "フェイユエの靴（安福路）",
+   "zh": "飞跃鞋专卖店 安福路店",
+   "addr": "上海市徐汇区安福路250弄1号",
+   "city": "上海",
+   "type": "靴",
+   "station": "",
+   "hours": "",
+   "booking": "",
+   "note": "HARMAYから安福路を歩く途中。いまもあるかは未確認",
+   "src": {
+    "label": "大众点评",
+    "url": "http://www.dianping.com/shop/5632307/photos/album",
+    "official": false
+   },
+   "checked": "2026-12-27"
+  },
+  {
+   "id": "fy-wuzhong",
+   "ja": "フェイユエの靴（烏魯木斉中路）",
+   "zh": "飞跃鞋精品专卖 乌鲁木齐中路店",
+   "addr": "上海市徐汇区乌鲁木齐中路206号",
+   "city": "上海",
+   "type": "靴",
+   "station": "",
+   "hours": "11:00〜21:30（2019年の情報）",
+   "booking": "",
+   "note": "安福路と富民路の間。2019年の情報で、いまもあるかは未確認",
+   "src": {
+    "label": "SmartShanghai",
+    "url": "https://www.smartshanghai.com/venue/14454/culture_matters_wulumuqi_zhong_lu",
+    "official": false
+   },
+   "checked": "2026-12-27"
+  },
+  {
    "id": "yaba",
    "ja": "哑巴生煎（焼き小籠包）",
    "zh": "哑巴生煎 临顿路店",
@@ -514,7 +626,415 @@
     "official": false
    },
    "checked": "2026-12-27",
-   "indoor": true
+   "indoor": true,
+   "rec": {
+    "by": "元蘇州駐在の方のブログ（2019年）",
+    "text": "日本人の口に合う。13時までなので12時前に",
+    "url": "https://kazokunikki.hatenablog.com/entry/pingjiang"
+   }
+  },
+  {
+   "id": "sbroastery",
+   "ja": "スターバックス リザーブ ロースタリー",
+   "zh": "星巴克臻选上海烘焙工坊",
+   "addr": "上海市静安区南京西路789号兴业太古汇",
+   "city": "上海",
+   "type": "カフェ",
+   "station": "地下鉄2・12・13号線 南京西路駅（南京西路）の北側",
+   "hours": "",
+   "booking": "",
+   "note": "焙煎工場のある大きな店。上海だけのマグやタンブラーが多い。値段は高めで混みやすい。張園のすぐ近く",
+   "src": {
+    "label": "去哪儿（住所）",
+    "url": "https://touch.travel.qunar.com/poi/18196675",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "上海在住の安娜さん（家族の駐在で2024年から）",
+    "text": "上海限定のマグやタンブラーが豊富",
+    "url": "https://note.com/shanghai_ana0321/n/ncf31ef985b25"
+   }
+  },
+  {
+   "id": "lailai-ja",
+   "ja": "萊萊小籠 静安店（小籠包）",
+   "zh": "莱莱小笼 静安店",
+   "addr": "上海市静安区北京西路1726号",
+   "city": "上海",
+   "type": "食べる",
+   "station": "地下鉄 静安寺駅（静安寺）の近く",
+   "hours": "8:00〜14:00、15:00〜20:00",
+   "booking": "",
+   "note": "蟹入りの小籠包がおすすめとのこと",
+   "src": {
+    "label": "rachelgouk.com（住所と時間）",
+    "url": "https://rachelgouk.com/listings/lai-lai-xiao-long-bao-jingan/",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "上海在住の安娜さん（家族の駐在で2024年から）",
+    "text": "蟹入りの小籠包が絶品",
+    "url": "https://note.com/shanghai_ana0321/n/nc60d900e8ea9"
+   }
+  },
+  {
+   "id": "jingansi",
+   "ja": "静安寺",
+   "zh": "静安寺",
+   "addr": "上海市静安区南京西路1686号",
+   "city": "上海",
+   "type": "見る",
+   "station": "地下鉄 静安寺駅（静安寺）",
+   "hours": "7:30〜17:00。早めに入れなくなることがある",
+   "booking": "",
+   "note": "ビル街に建つ金色の屋根の寺。入場は50元。中は広くないので、外から見るだけでも",
+   "src": {
+    "label": "trvlogue",
+    "url": "https://www.trvlogue.com/ja/shanghai-jingan-temple-guide",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "rec": {
+    "by": "上海在住の安娜さん（家族の駐在で2024年から）",
+    "text": "上海の観光の10位。金色の屋根が目を引く",
+    "url": "https://note.com/shanghai_ana0321/n/nc60d900e8ea9"
+   }
+  },
+  {
+   "id": "minisoland",
+   "ja": "MINISO LAND",
+   "zh": "MINISO LAND 名创优品 南京东路",
+   "addr": "上海市黄浦区南京东路670号",
+   "city": "上海",
+   "type": "買う",
+   "station": "",
+   "hours": "9:00〜23:30",
+   "booking": "",
+   "note": "ディズニー、サンリオ、ちいかわなどの小物が25〜35元ほど。大晦日の夜は近づかない",
+   "src": {
+    "label": "trvlogue（住所と時間）",
+    "url": "https://www.trvlogue.com/ja/shanghai-miniso-land-guide",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "上海在住の安娜さん（家族の駐在で2024年から）",
+    "text": "品ぞろえが多く、おみやげに手ごろ",
+    "url": "https://note.com/shanghai_ana0321/n/nb246129c6255"
+   }
+  },
+  {
+   "id": "chiikawa",
+   "ja": "ちいかわの店（南京東路）",
+   "zh": "Chiikawa 吉伊卡哇 南京东路",
+   "addr": "",
+   "city": "上海",
+   "type": "買う",
+   "station": "地下鉄2・10号線 南京東路駅（南京东路）",
+   "hours": "",
+   "booking": "",
+   "note": "2025年9月にできた中国で最初の旗艦店。上海蟹や中国服のちいかわなど、中国だけの品がある。番地と、入店に予約がいるかは未確認。大晦日の夜は近づかない",
+   "src": {
+    "label": "安娜さんのnote",
+    "url": "https://note.com/shanghai_ana0321/n/nb246129c6255",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "上海在住の安娜さん（家族の駐在で2024年から）",
+    "text": "中国だけのグッズがある",
+    "url": "https://note.com/shanghai_ana0321/n/nb246129c6255"
+   }
+  },
+  {
+   "id": "shangsheng",
+   "ja": "上生新所（蔦屋書店）",
+   "zh": "上生新所",
+   "addr": "上海市长宁区延安西路1262号",
+   "city": "上海",
+   "type": "街歩き",
+   "station": "地下鉄3・4号線 延安西路駅（延安西路）1番出口",
+   "hours": "敷地は終日。店は店ごとに違う",
+   "booking": "",
+   "note": "古い建物を直した街区。蔦屋書店とカフェがある",
+   "src": {
+    "label": "去哪儿（住所）",
+    "url": "https://touch.travel.qunar.com/poi/20963148",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "rec": {
+    "by": "上海駐在員のエビさん（2025年12月）",
+    "text": "直した建物の中に蔦屋書店とスターバックス",
+    "url": "https://note.com/wise_willet8149/n/n59984ba98bde"
+   }
+  },
+  {
+   "id": "fabric",
+   "ja": "南外灘の生地市場（服の仕立て）",
+   "zh": "南外滩轻纺面料市场",
+   "addr": "上海市黄浦区陆家浜路399号",
+   "city": "上海",
+   "type": "買う",
+   "station": "地下鉄 南浦大橋駅（南浦大桥）から歩いて5分ほど",
+   "hours": "9:00〜18:00",
+   "booking": "",
+   "note": "生地と形を選んで服を作る。すすめている店は1階125のCAMILLAと、1階139のPeter Tina。帰国までに受け取れるか、先に聞く",
+   "src": {
+    "label": "SmartShanghai（住所と時間）",
+    "url": "https://www.smartshanghai.com/venue/1701/fabric_market_shanghai",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "上海駐在員のエビさん（2025年12月）",
+    "text": "生地と形を選んで服を作れる",
+    "url": "https://note.com/wise_willet8149/n/n59984ba98bde"
+   }
+  },
+  {
+   "id": "chenglong",
+   "ja": "成隆行蟹王府（上海蟹）",
+   "zh": "成隆行蟹王府 九江路店",
+   "addr": "上海市黄浦区九江路216号",
+   "city": "上海",
+   "type": "食べる",
+   "station": "",
+   "hours": "",
+   "booking": "予約がいる。宿に電話してもらう。コースは前もって予約",
+   "note": "蟹味噌の麺と上海蟹。値段は高め。すすめられているのは淮海店で、ここは住所を確かめられた九江路の店",
+   "src": {
+    "label": "ミシュランガイド",
+    "url": "https://guide.michelin.com/sg/zh_CN/shanghai-municipality/shanghai/restaurant/cheng-long-hang-huangpu",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "上海駐在員のエビさん（2025年12月）",
+    "text": "上海蟹や蟹味噌の麺",
+    "url": "https://note.com/wise_willet8149/n/n59984ba98bde"
+   }
+  },
+  {
+   "id": "bakerspice",
+   "ja": "BAKER & SPICE（カフェ）",
+   "zh": "BAKER & SPICE 安福路店",
+   "addr": "上海市徐汇区安福路195号",
+   "city": "上海",
+   "type": "カフェ",
+   "station": "",
+   "hours": "",
+   "booking": "",
+   "note": "広くてゆったりしたパンとコーヒーの店。安福路を歩く途中に。2023年1月の情報で、いまもあるかは未確認",
+   "src": {
+    "label": "Taisuke Kinoshitaさんのnote",
+    "url": "https://note.com/melancholy_mkter/n/n65ef2e7df842",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "元上海駐在のTaisuke Kinoshitaさん（2019〜2023年）",
+    "text": "広めの店内でゆったり過ごせる",
+    "url": "https://note.com/melancholy_mkter/n/n65ef2e7df842"
+   }
+  },
+  {
+   "id": "duoyun",
+   "ja": "朶雲書院（52階の本屋とカフェ）",
+   "zh": "朵云书院旗舰店 上海中心大厦52楼",
+   "addr": "上海市浦东新区银城中路501号",
+   "city": "上海",
+   "type": "カフェ",
+   "station": "地下鉄2・14号線 陸家嘴駅（陆家嘴）から歩く",
+   "hours": "",
+   "booking": "入るのに予約がいるかは未確認",
+   "note": "高いビルの52階から外灘を見渡せる。31日に浦東を歩くときの休憩に。2023年1月の情報",
+   "src": {
+    "label": "Taisuke Kinoshitaさんのnote",
+    "url": "https://note.com/melancholy_mkter/n/n65ef2e7df842",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "元上海駐在のTaisuke Kinoshitaさん（2019〜2023年）",
+    "text": "高層ビルの52階から外灘を一望できる",
+    "url": "https://note.com/melancholy_mkter/n/n65ef2e7df842"
+   }
+  },
+  {
+   "id": "zhuxn-st",
+   "ja": "朱新年 双塔店（汤団とワンタン）",
+   "zh": "朱新年·苏式汤团·面点 双塔店",
+   "addr": "江苏省苏州市姑苏区定慧寺巷22号",
+   "city": "蘇州",
+   "type": "食べる",
+   "station": "地下鉄1号線 臨頓路駅（临顿路）から歩く",
+   "hours": "6:00〜19:00",
+   "booking": "",
+   "note": "もちもちの皮のゆで団子が名物。ワンタンは10個10元ほど。入口で注文して払い、番号札を持って待つ。双塔市集のすぐ近く",
+   "src": {
+    "label": "Ctrip（住所と時間）",
+    "url": "https://gs.ctrip.com/html5/you/foods/fooddetail/11/22503557.html",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "蘇州在住の日本人の家族のブログ",
+    "text": "昔ながらの蘇州の味を気軽に楽しめる（本人が行ったのは新市路の店）",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2026/12/21/144955"
+   }
+  },
+  {
+   "id": "zhuxn-sh",
+   "ja": "朱新年 山塘街店（汤団とワンタン）",
+   "zh": "朱新年·苏式汤团·面点 山塘街店",
+   "addr": "江苏省苏州市姑苏区山塘街351号",
+   "city": "蘇州",
+   "type": "食べる",
+   "station": "地下鉄2号線 山塘街駅（山塘街）から歩いて7分ほど",
+   "hours": "6:00〜17:00",
+   "booking": "",
+   "note": "夕方に山塘街へ行くと閉まっている。食べるなら昼に双塔店で",
+   "src": {
+    "label": "Ctrip（住所と時間）",
+    "url": "https://gs.ctrip.com/html5/you/foods/fooddetail/11/438537.html",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "蘇州在住の日本人の家族のブログ",
+    "text": "昔ながらの蘇州の味を気軽に楽しめる（本人が行ったのは新市路の店）",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2026/12/21/144955"
+   }
+  },
+  {
+   "id": "halorge",
+   "ja": "嘿啰面包 HALORGE（パン）",
+   "zh": "嘿啰面包 HALORGE BREAD",
+   "addr": "江苏省苏州市姑苏区十全街861号",
+   "city": "蘇州",
+   "type": "カフェ",
+   "station": "地下鉄4号線 三元坊駅（三元坊）3番出口から歩いて500mほど",
+   "hours": "9:00〜21:00",
+   "booking": "",
+   "note": "クロワッサンとデニッシュがさくさく。2階がカフェ。平日も混む。十全街の休憩に",
+   "src": {
+    "label": "蘇州在住の方のブログ",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2025/03/30/215643",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "蘇州在住の日本人の家族のブログ",
+    "text": "デニッシュがさくさくで、平日もにぎわう",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2025/03/30/215643"
+   }
+  },
+  {
+   "id": "gusucg",
+   "ja": "姑蘇菜館（蘇州料理）",
+   "zh": "姑苏菜馆 平江路",
+   "addr": "",
+   "city": "蘇州",
+   "type": "食べる",
+   "station": "",
+   "hours": "",
+   "booking": "",
+   "note": "平江路にある。蟹の身をかけた麺と、カリフラワーの炒め物。食事どきを外すと並ばずに入れたとのこと。番地は未確認",
+   "src": {
+    "label": "蘇州在住の方のブログ",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2024/10/14/122730",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true,
+   "rec": {
+    "by": "蘇州在住の日本人の家族のブログ",
+    "text": "蟹の身をかけた麺がおいしい",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2024/10/14/122730"
+   }
+  },
+  {
+   "id": "shuangta-to",
+   "ja": "羅漢院双塔",
+   "zh": "罗汉院双塔",
+   "addr": "江苏省苏州市姑苏区定慧寺巷22号",
+   "city": "蘇州",
+   "type": "見る",
+   "station": "地下鉄1号線 臨頓路駅（临顿路）から歩いて10分ほど",
+   "hours": "8:30〜16:30",
+   "booking": "",
+   "note": "982年に建った2本の塔。8元。30分ほどで見られるので、双塔市集とあわせて",
+   "src": {
+    "label": "蘇州在住の方のブログ",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2026/01/08/112604",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "rec": {
+    "by": "蘇州在住の日本人の家族のブログ",
+    "text": "周りとあわせて歩くのがおすすめ",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2026/01/08/112604"
+   }
+  },
+  {
+   "id": "quyuan",
+   "ja": "曲園（小さな庭園）",
+   "zh": "曲园",
+   "addr": "江苏省苏州市姑苏区马医科巷43号",
+   "city": "蘇州",
+   "type": "見る",
+   "station": "地下鉄1・4号線 察院場駅（察院场）7号a出口から歩いて5分ほど",
+   "hours": "9:00〜16:30（入場は16:00まで）。月曜休み",
+   "booking": "",
+   "note": "無料。パスポートを持って行く。30分ほどの静かな庭園で、漢服の撮影をする人も多い",
+   "src": {
+    "label": "蘇州在住の方のブログ",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2026/10/21/150000",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "rec": {
+    "by": "蘇州在住の日本人の家族のブログ",
+    "text": "こぢんまりした無料の庭園",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2026/10/21/150000"
+   }
+  },
+  {
+   "id": "xiyuan",
+   "ja": "西園寺（精進の麺とまんじゅう）",
+   "zh": "西园寺",
+   "addr": "",
+   "city": "蘇州",
+   "type": "食べる",
+   "station": "",
+   "hours": "",
+   "booking": "",
+   "note": "寺の中で食べる麺が10元、まんじゅう5個で10元。入場は5元。やさしい甘めのスープ。行列のことがある。猫がたくさんいる。寺の前から山塘街へ行く船が出る。時間は未確認",
+   "src": {
+    "label": "蘇州在住の方のブログ",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2025/12/04/130052",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "rec": {
+    "by": "蘇州在住の日本人の家族のブログ",
+    "text": "寒山寺の麺より好み。まんじゅうもおいしい",
+    "url": "https://suzhoushenghuo.hatenablog.com/entry/2025/12/04/130052"
+   }
   }
  ],
  "tips": [
@@ -555,6 +1075,29 @@
       "label": "北京市",
       "url": "https://english.beijing.gov.cn/travellinginbeijing/essentials/inboundtourismfacilitationmeasures/202603/t20260326_4566766.html",
       "official": true
+     }
+    }
+   ]
+  },
+  {
+   "title": "現地に住む日本人から",
+   "items": [
+    {
+     "t": "飲み物の店",
+     "x": "どこの街にもある店です。覇王茶姫（霸王茶姬）は伯牙绝弦などの茶葉のミルクティーが16〜20元。茉莉奶白はジャスミンの香りで甘さ控えめ、17〜25元。喜茶はチーズクリームをのせたお茶が20〜30元。",
+     "src": {
+      "label": "安娜さんのnote（上海在住）",
+      "url": "https://note.com/shanghai_ana0321/n/nf81125c4de87",
+      "official": false
+     }
+    },
+    {
+     "t": "充電器を借りる",
+     "x": "街の「美团」の機械でQRコードを読み取って借り、別の場所の機械にも返せます。はじめは99元ほどの預け金がいることがあり、返すと戻ります。電池が切れる直前だと手続きの途中で落ちるので、早めに。",
+     "src": {
+      "label": "蘇州在住の方のブログ",
+      "url": "https://suzhoushenghuo.hatenablog.com/entry/2026/01/25/223339",
+      "official": false
      }
     }
    ]
@@ -778,285 +1321,306 @@
   {
    "id": "w25",
    "cat": "買う",
+   "ja": "フェイユエの靴はありますか",
+   "zh": "请问有飞跃的鞋吗？",
+   "py": "qǐng wèn yǒu fēi yuè de xié ma?"
+  },
+  {
+   "id": "w26",
+   "cat": "買う",
+   "ja": "試しに履いてもいいですか",
+   "zh": "可以试穿吗？",
+   "py": "kě yǐ shì chuān ma?"
+  },
+  {
+   "id": "w27",
+   "cat": "買う",
+   "ja": "1つ大きいサイズはありますか",
+   "zh": "有大一码的吗？",
+   "py": "yǒu dà yī mǎ de ma?"
+  },
+  {
+   "id": "w28",
+   "cat": "買う",
    "ja": "香りを試してもいいですか",
    "zh": "可以试一下香味吗？",
    "py": "kě yǐ shì yī xià xiāng wèi ma?"
   },
   {
-   "id": "w26",
+   "id": "w29",
    "cat": "買う",
    "ja": "外国のカードは使えますか",
    "zh": "可以刷外国的信用卡吗？",
    "py": "kě yǐ shuā wài guó de xìn yòng kǎ ma?"
   },
   {
-   "id": "w27",
+   "id": "w30",
    "cat": "買う",
    "ja": "Alipayで払えますか",
    "zh": "可以用支付宝付款吗？",
    "py": "kě yǐ yòng zhī fù bǎo fù kuǎn ma?"
   },
   {
-   "id": "w28",
+   "id": "w31",
    "cat": "買う",
    "ja": "免税の書類をください",
    "zh": "我想办理离境退税，请给我开退税申请单。",
    "py": "wǒ xiǎng bàn lǐ lí jìng tuì shuì, qǐng gěi wǒ kāi tuì shuì shēn qǐng dān."
   },
   {
-   "id": "w29",
+   "id": "w32",
    "cat": "移動",
    "ja": "この住所まで行ってください",
    "zh": "请送我们到这个地址。",
    "py": "qǐng sòng wǒ men dào zhè ge dì zhǐ."
   },
   {
-   "id": "w30",
+   "id": "w33",
    "cat": "移動",
    "ja": "ここまでどのくらいかかりますか",
    "zh": "到这里大概要多长时间？",
    "py": "dào zhè lǐ dà gài yào duō cháng shí jiān?"
   },
   {
-   "id": "w31",
+   "id": "w34",
    "cat": "移動",
    "ja": "ここで降ろしてください",
    "zh": "请在这里停车。",
    "py": "qǐng zài zhè lǐ tíng chē."
   },
   {
-   "id": "w32",
+   "id": "w35",
    "cat": "移動",
    "ja": "トランクを開けてください",
    "zh": "请帮我开一下后备箱。",
    "py": "qǐng bāng wǒ kāi yī xià hòu bèi xiāng."
   },
   {
-   "id": "w33",
+   "id": "w36",
    "cat": "移動",
    "ja": "地下鉄の駅はどこですか",
    "zh": "请问地铁站在哪里？",
    "py": "qǐng wèn dì tiě zhàn zài nǎ lǐ?"
   },
   {
-   "id": "w34",
+   "id": "w37",
    "cat": "移動",
    "ja": "この駅へ行くのはどのホームですか",
    "zh": "去这一站，应该在哪个站台坐车？",
    "py": "qù zhè yī zhàn, yīng gāi zài nǎ ge zhàn tái zuò chē?"
   },
   {
-   "id": "w35",
+   "id": "w38",
    "cat": "移動",
    "ja": "どこで乗り換えますか",
    "zh": "请问在哪一站换乘？",
    "py": "qǐng wèn zài nǎ yī zhàn huàn chéng?"
   },
   {
-   "id": "w36",
+   "id": "w39",
    "cat": "移動",
    "ja": "終電は何時ですか",
    "zh": "末班车是几点？",
    "py": "mò bān chē shì jǐ diǎn?"
   },
   {
-   "id": "w37",
+   "id": "w40",
    "cat": "移動",
    "ja": "この列車の改札口はどこですか",
    "zh": "请问这趟火车在哪个检票口？",
    "py": "qǐng wèn zhè tàng huǒ chē zài nǎ ge jiǎn piào kǒu?"
   },
   {
-   "id": "w38",
+   "id": "w41",
    "cat": "移動",
    "ja": "パスポートで予約した切符です",
    "zh": "我是用护照买的票，请问从哪里进站？",
    "py": "wǒ shì yòng hù zhào mǎi de piào, qǐng wèn cóng nǎ lǐ jìn zhàn?"
   },
   {
-   "id": "w39",
+   "id": "w42",
    "cat": "移動",
    "ja": "この道は通れますか",
    "zh": "这条路现在可以走吗？",
    "py": "zhè tiáo lù xiàn zài kě yǐ zǒu ma?"
   },
   {
-   "id": "w40",
+   "id": "w43",
    "cat": "移動",
    "ja": "私たちの写真を撮ってもらえますか",
    "zh": "可以帮我们拍张照吗？",
    "py": "kě yǐ bāng wǒ men pāi zhāng zhào ma?"
   },
   {
-   "id": "w41",
+   "id": "w44",
    "cat": "移動",
    "ja": "トイレはどこですか",
    "zh": "请问洗手间在哪里？",
    "py": "qǐng wèn xǐ shǒu jiān zài nǎ lǐ?"
   },
   {
-   "id": "w42",
+   "id": "w45",
    "cat": "宿・ラウンジ",
    "ja": "チェックインをお願いします",
    "zh": "你好，我要办理入住。",
    "py": "nǐ hǎo, wǒ yào bàn lǐ rù zhù."
   },
   {
-   "id": "w43",
+   "id": "w46",
    "cat": "宿・ラウンジ",
    "ja": "チェックアウトをお願いします",
    "zh": "你好，我要退房。",
    "py": "nǐ hǎo, wǒ yào tuì fáng."
   },
   {
-   "id": "w44",
+   "id": "w47",
    "cat": "宿・ラウンジ",
    "ja": "荷物を預かってもらえますか",
    "zh": "可以帮我寄存行李吗？",
    "py": "kě yǐ bāng wǒ jì cún xíng lǐ ma?"
   },
   {
-   "id": "w45",
+   "id": "w48",
    "cat": "宿・ラウンジ",
    "ja": "IHGの年間ラウンジパスを使えますか",
    "zh": "我有IHG优悦会的年度行政酒廊使用权，可以在这里使用吗？",
    "py": "wǒ yǒu IHG yōu yuè huì de nián dù xíng zhèng jiǔ láng shǐ yòng quán, kě yǐ zài zhè lǐ shǐ yòng ma?"
   },
   {
-   "id": "w46",
+   "id": "w49",
    "cat": "宿・ラウンジ",
    "ja": "2人とも入れますか",
    "zh": "我们两个人都可以用行政酒廊吗？",
    "py": "wǒ men liǎng gè rén dōu kě yǐ yòng xíng zhèng jiǔ láng ma?"
   },
   {
-   "id": "w47",
+   "id": "w50",
    "cat": "宿・ラウンジ",
    "ja": "ラウンジは何時から何時までですか",
    "zh": "行政酒廊几点开门，几点关门？",
    "py": "xíng zhèng jiǔ láng jǐ diǎn kāi mén, jǐ diǎn guān mén?"
   },
   {
-   "id": "w48",
+   "id": "w51",
    "cat": "宿・ラウンジ",
    "ja": "お酒と軽食の時間は何時ですか",
    "zh": "行政酒廊的欢乐时光是几点到几点？",
    "py": "xíng zhèng jiǔ láng de huān lè shí guāng shì jǐ diǎn dào jǐ diǎn?"
   },
   {
-   "id": "w49",
+   "id": "w52",
    "cat": "宿・ラウンジ",
    "ja": "ラウンジで朝食を食べられますか",
    "zh": "可以在行政酒廊吃早餐吗？",
    "py": "kě yǐ zài xíng zhèng jiǔ láng chī zǎo cān ma?"
   },
   {
-   "id": "w50",
+   "id": "w53",
    "cat": "宿・ラウンジ",
    "ja": "大晦日と元日も営業しますか",
    "zh": "十二月三十一号和一月一号，行政酒廊照常开放吗？",
    "py": "shí èr yuè sān shí yī hào hé yí yuè yī hào, xíng zhèng jiǔ láng zhào cháng kāi fàng ma?"
   },
   {
-   "id": "w51",
+   "id": "w54",
    "cat": "宿・ラウンジ",
    "ja": "タクシーを呼んでください",
    "zh": "请帮我叫一辆出租车。",
    "py": "qǐng bāng wǒ jiào yī liàng chū zū chē."
   },
   {
-   "id": "w52",
+   "id": "w55",
    "cat": "宿・ラウンジ",
    "ja": "部屋の暖房がききません",
    "zh": "房间的暖气不热，可以帮我看一下吗？",
    "py": "fáng jiān de nuǎn qì bù rè, kě yǐ bāng wǒ kàn yī xià ma?"
   },
   {
-   "id": "w53",
+   "id": "w56",
    "cat": "困った",
    "ja": "助けてください",
    "zh": "请帮帮我！",
    "py": "qǐng bāng bāng wǒ!"
   },
   {
-   "id": "w54",
+   "id": "w57",
    "cat": "困った",
    "ja": "英語か日本語を話せる人はいますか",
    "zh": "有会说日语或者英语的人吗？",
    "py": "yǒu huì shuō rì yǔ huò zhě yīng yǔ de rén ma?"
   },
   {
-   "id": "w55",
+   "id": "w58",
    "cat": "困った",
    "ja": "ここに書いてもらえますか",
    "zh": "可以请您写在这里吗？",
    "py": "kě yǐ qǐng nín xiě zài zhè lǐ ma?"
   },
   {
-   "id": "w56",
+   "id": "w59",
    "cat": "困った",
    "ja": "支払いができません。別の方法はありますか",
    "zh": "我付不了款，还有别的付款方式吗？",
    "py": "wǒ fù bù liǎo kuǎn, hái yǒu bié de fù kuǎn fāng shì ma?"
   },
   {
-   "id": "w57",
+   "id": "w60",
    "cat": "困った",
    "ja": "現金で払えますか",
    "zh": "可以付现金吗？",
    "py": "kě yǐ fù xiàn jīn ma?"
   },
   {
-   "id": "w58",
+   "id": "w61",
    "cat": "困った",
    "ja": "財布をなくしました",
    "zh": "我的钱包丢了。",
    "py": "wǒ de qián bāo diū le."
   },
   {
-   "id": "w59",
+   "id": "w62",
    "cat": "困った",
    "ja": "パスポートをなくしました",
    "zh": "我的护照丢了。",
    "py": "wǒ de hù zhào diū le."
   },
   {
-   "id": "w60",
+   "id": "w63",
    "cat": "困った",
    "ja": "具合が悪いです。病院へ行きたいです",
    "zh": "我不舒服，想去医院。",
    "py": "wǒ bù shū fú, xiǎng qù yī yuàn."
   },
   {
-   "id": "w61",
+   "id": "w64",
    "cat": "困った",
    "ja": "救急車を呼んでください",
    "zh": "请帮我叫救护车！",
    "py": "qǐng bāng wǒ jiào jiù hù chē!"
   },
   {
-   "id": "w62",
+   "id": "w65",
    "cat": "困った",
    "ja": "警察を呼んでください",
    "zh": "请帮我报警！",
    "py": "qǐng bāng wǒ bào jǐng!"
   },
   {
-   "id": "w63",
+   "id": "w66",
    "cat": "困った",
    "ja": "どこで充電できますか",
    "zh": "请问哪里可以给手机充电？",
    "py": "qǐng wèn nǎ lǐ kě yǐ gěi shǒu jī chōng diàn?"
   },
   {
-   "id": "w64",
+   "id": "w67",
    "cat": "困った",
    "ja": "電話を貸してもらえますか",
    "zh": "可以借我用一下电话吗？",
    "py": "kě yǐ jiè wǒ yòng yī xià diàn huà ma?"
   },
   {
-   "id": "w65",
+   "id": "w68",
    "cat": "困った",
    "ja": "娘とはぐれました",
    "zh": "我和我女儿走散了，请帮帮我。",
@@ -1126,6 +1690,10 @@
      "いつもの薬"
     ],
     [
+     "m-ins",
+     "保険の契約内容のメール。画像で保存し、事故の連絡先も見比べておく"
+    ],
+    [
      "m-tis",
      "ティッシュ、ウェットティッシュ"
     ]
@@ -1146,6 +1714,24 @@
   }
  ],
  "emergency": [
+  [
+   "旅行保険 事故・病気・病院の紹介",
+   "+81-3-6369-8614",
+   "ソニー損保のt@bihoサポートライン。24時間、日本語。povoのiPhoneからはまずこの番号（通話料がかかる。頼めばかけ直してもらえる）",
+   1
+  ],
+  [
+   "旅行保険 同じ窓口の中国の無料番号",
+   "4001-206265",
+   "中国の中からだけ。iPhoneでつながらないときは、宿の電話か上の番号で",
+   1
+  ],
+  [
+   "旅行保険 24時間の日本語医療相談",
+   "10800-281-2718",
+   "医師や看護師に相談できる。病院の紹介と事故の連絡は上の窓口へ。上海と蘇州は南部の番号。日本の携帯からはつながらない見込みなので、宿の電話でかける（2023年10月の一覧）",
+   1
+  ],
   [
    "警察",
    "110",

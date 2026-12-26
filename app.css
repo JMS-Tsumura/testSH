@@ -112,3 +112,7 @@ textarea{min-height:90px!important;resize:vertical}
 .wx{background:var(--tint);padding:10px 20px;display:flex;flex-direction:column;border-bottom:1.5px solid var(--line)}.wx b{font-size:17px}.wx span{font-size:14px;color:var(--sub)}
 .mine{display:inline-block;background:#fff6d1;border-radius:6px;padding:2px 8px;white-space:pre-wrap;overflow-wrap:anywhere}
 .card a[href^="tel:"]{flex:none;white-space:nowrap}.card.row>span{flex:1}
+.card.main{border-color:var(--save);background:#f1f9f5}
+.card.row{flex-wrap:wrap}.card.row>span{flex:1 1 170px}
+.recby{display:inline-block;margin-top:4px;background:var(--soft);color:var(--save);border-radius:6px;padding:1px 8px;font-size:13px;font-weight:700}
+.recbox{background:#f1f9f5;border-left:5px solid var(--save);padding:10px 14px;margin-top:12px}
