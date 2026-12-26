@@ -29,8 +29,8 @@ const del = (s, k) => tx(s, 'readwrite', o => o.delete(k));
 
 /* ---------- 状態。本人が入れたもの(U)は data.json と別に持ち、更新しても消さない ---------- */
 let D, R = [];
-let U = { edits: {}, items: [], places: [], bookings: [], notes: {}, checks: {}, days: {}, rate: null, pnotes: {}, net: {} };
-const S = { tab: 'today', day: null, city: '', type: '', pday: '', show: '', wcat: '食べる', word: null, rec: 'all' };
+let U = { edits: {}, items: [], places: [], bookings: [], notes: {}, checks: {}, days: {}, rate: null, pnotes: {}, net: {}, ats: {} };
+const S = { tab: 'today', day: null, city: '', type: '', pday: '', show: '', view: 'list', me: null, wcat: '食べる', word: null, rec: 'all' };
 const saveU = () => put('kv', U, 'user').catch(fail);
 const fail = e => { console.error(e); toast('保存できませんでした。iPhoneの空き容量を確かめてください。'); };
 // 為替: 自分で入れた値 → 自動で取った値 → 最初から入っている値
@@ -103,7 +103,7 @@ function render(keep) {
   m.innerHTML = VIEW[S.tab](d);
   $('#foot').innerHTML = (FOOT[S.tab] || (() => ''))(d);
   $('#nav').innerHTML = TABS.map(([k, l]) => `<button data-a="tab" data-v="${k}"${k === S.tab ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('');
-  m.scrollTop = keep ? y : 0; fillPhotos();
+  m.scrollTop = keep ? y : 0; m.classList.toggle('fix', S.tab === 'places' && S.view === 'map'); fillPhotos(); mapInit();
 }
 
 const VIEW = {
@@ -122,11 +122,13 @@ ${l.length ? `<div class="pad"><h2>この日の順番</h2></div><ol>${l.map((x, 
 ${d.rain ? `<div class="pad"><h2>雨の日、疲れた日は</h2><p>${esc(d.rain)}</p><button class="btn small" data-a="rainy" style="margin-top:10px">屋内の行き先を見る</button></div>` : ''}`;
   },
   places() {
-    const inDay = S.pday && new Set(plan(S.pday).map(x => x.place));
-    const l = places().filter(p => (!S.city || p.city === S.city) && (!S.type || p.type === S.type) && (!inDay || inDay.has(p.id)) && (!S.show || p[S.show]));
-    const uniq = k => [...new Set(places().map(p => p[k]).filter(Boolean))].map(v => [v, v]);
-    return `${chips('city', [['', 'すべての街'], ...uniq('city')], S.city)}${chips('type', [['', 'すべての種類'], ...uniq('type')], S.type)}${chips('pday', [['', 'いつでも'], ...D.days.map(d => [d.date, +d.date.slice(8) + '日'])], S.pday)}${chips('show', [['', 'すべて'], ['rec', '在住の日本人のおすすめ'], ['indoor', '屋内']], S.show)}
-${l.map(p => `<button class="place" data-a="place" data-v="${p.id}"><span class="row"><h3>${esc(p.ja)}</h3><span class="tag">${esc(p.city || '')} ${esc(p.type || '')}</span></span><span lang="zh-Hans">${esc(p.zh)}</span><br><span class="sub">${esc(p.hours || p.note || '')}</span>${p.rec ? '<br><span class="recby">在住の日本人のおすすめ</span>' : ''}${U.pnotes[p.id] ? `<br><span class="mine">${esc(U.pnotes[p.id])}</span>` : ''}</button>`).join('') || '<p class="pad">この条件の行き先はありません。上のボタンで条件を戻してください。</p>'}`;
+    const l = shown(), uniq = k => [...new Set(places().map(p => p[k]).filter(Boolean))].map(v => [v, v]);
+    const top = `<div class="seg">${[['list', '一覧'], ['map', '地図']].map(([v, t]) => `<button data-a="view" data-v="${v}" aria-pressed="${v === S.view}">${t}</button>`).join('')}</div>`;
+    const cities = chips('city', [['', 'すべての街'], ...uniq('city')], S.city), types = chips('type', [['', 'すべての種類'], ...uniq('type')], S.type);
+    const rest = `${chips('pday', [['', 'いつでも'], ...D.days.map(d => [d.date, +d.date.slice(8) + '日'])], S.pday)}${chips('show', [['', 'すべて'], ['rec', '在住の日本人のおすすめ'], ['indoor', '屋内']], S.show)}`;
+    if (S.view === 'map') return `<div class="mapv">${top}${cities}${types}${S.pday || S.show ? `<div class="fl">絞り込み中: ${[S.pday && md(S.pday), S.show && (S.show === 'rec' ? '在住の日本人のおすすめ' : '屋内')].filter(Boolean).join('、')}<button data-a="unfilter">やめる</button></div>` : ''}<div class="mapbox"><canvas id="map" role="img" aria-label="行き先の地図"></canvas><div class="mapb"><button data-a="mzoom" data-v="1.6" aria-label="大きくする">＋</button><button data-a="mzoom" data-v="0.625" aria-label="小さくする">－</button><button data-a="mall">全部</button>${S.me ? '<button data-a="mnear">近く</button>' : ''}</div><div id="mapcard"></div><small class="osm">© OpenStreetMap contributors</small></div></div>`;
+    return `${top}${cities}${types}${rest}${S.me ? `<div class="near">${legend()}<p class="sub">${!far() ? '現在地から近い順。まっすぐの距離なので、歩く道のりはもっと長くなります。' : 'いまは旅先から離れているので、色は付きません。'}</p></div>` : '<p class="pad sub near0">下の「現在地と比べる」を押すと、近い順に並び、色で近さが分かります。</p>'}
+${l.map(p => { const m = distTo(p), t = tier(m); return `<button class="place${t ? ' t' + t : ''}" data-a="place" data-v="${p.id}"><span class="row"><h3>${esc(p.ja)}</h3><span class="tag">${esc(p.city || '')} ${esc(p.type || '')}</span></span>${m === null ? (S.me ? '<span class="dist">位置が分からない場所</span>' : '') : `<span class="dist">${dtext(m)}${posOf(p).rough ? '（おおよそ）' : ''}</span>`}<span lang="zh-Hans">${esc(p.zh)}</span><br><span class="sub">${esc(p.hours || p.note || '')}</span>${p.rec ? '<br><span class="recby">在住の日本人のおすすめ</span>' : ''}${U.pnotes[p.id] ? `<br><span class="mine">${esc(U.pnotes[p.id])}</span>` : ''}</button>`; }).join('') || '<p class="pad">この条件の行き先はありません。上のボタンで条件を戻してください。</p>'}`;
   },
   words() {
     const l = D.phrases.filter(p => p.cat === S.wcat), w = l.find(p => p.id === S.word) || l[0];
@@ -157,11 +159,121 @@ ${(D.tips || []).map(g => `<div class="sec"><h2>${esc(g.title)}</h2></div>${g.it
 };
 const FOOT = {
   today: d => { const l = plan(d.date).filter(x => !x.done).map(info).filter(x => x.addr || x.zh); return `${l.length > 1 ? `<a class="btn go2" href="${esc(route(l))}">この順でAppleマップを開く</a>` : '<button class="btn save" data-a="recnew">記録を残す</button>'}<button class="btn save plus" data-a="itemnew" aria-label="予定を足す">＋</button>`; },
-  places: () => '<button class="btn save" data-a="placenew">見つけた場所を足す</button>',
+  places: () => `<button class="btn go" data-a="locate">${S.me ? '現在地を取り直す' : '現在地と比べる'}</button><button class="btn save plus" data-a="placenew" aria-label="見つけた場所を足す">＋</button>`,
   record: () => '<button class="btn save" data-a="recnew">残す</button>'
 };
 const route = l => `https://maps.apple.com/directions?source=${enc(dest(l[0]))}${l.slice(1, -1).map(x => '&waypoint=' + enc(dest(x))).join('')}&destination=${enc(dest(l[l.length - 1]))}&mode=driving`;
 const srcLink = s => `<a href="${esc(s.url)}">${esc(s.label)}</a>`;
+
+/* ---------- 現在地と距離。現在地はこの画面で使うだけで、保存も送信もしない ---------- */
+const posOf = p => U.ats[p.id] ? { at: U.ats[p.id] } : p.at ? { at: p.at, rough: p.rough } : null;
+function meters(a, b) {
+  const k = Math.PI / 180, x = Math.sin((b[0] - a[0]) * k / 2), y = Math.sin((b[1] - a[1]) * k / 2);
+  return 12742e3 * Math.asin(Math.sqrt(x * x + Math.cos(a[0] * k) * Math.cos(b[0] * k) * y * y));
+}
+const distTo = p => { const q = posOf(p); return S.me && q ? meters(S.me.at, q.at) : null; };
+const tier = m => m === null ? 0 : m <= 500 ? 1 : m <= 1000 ? 2 : m <= 2000 ? 3 : 0;
+const dtext = m => m < 1000 ? `ここから約${Math.max(10, Math.round(m / 10) * 10)}m` : `ここから約${m < 1e5 ? (m / 1000).toFixed(1) : Math.round(m / 1000).toLocaleString('ja-JP')}km`;
+const TIER = [[1, '500mまで'], [2, '1kmまで'], [3, '2kmまで']];
+const legend = () => `<div class="leg">${TIER.map(([n, t]) => `<span class="t${n}">${t}</span>`).join('')}</div>`;
+const far = () => S.me && !places().some(p => { const m = distTo(p); return m !== null && m < 4e4; });
+function shown() {
+  const inDay = S.pday && new Set(plan(S.pday).map(x => x.place));
+  const l = places().filter(p => (!S.city || p.city === S.city) && (!S.type || p.type === S.type) && (!inDay || inDay.has(p.id)) && (!S.show || p[S.show]));
+  if (!S.me) return l;
+  const d = new Map(l.map(p => [p, distTo(p) ?? Infinity])); return l.sort((a, b) => d.get(a) === d.get(b) ? 0 : d.get(a) - d.get(b));
+}
+let watching = null;
+function gotMe(p) {
+  const at = [p.coords.latitude, p.coords.longitude], old = S.me; S.me = { at, acc: p.coords.accuracy || 0, t: Date.now() };
+  return !old || meters(old.at, at) > 25;
+}
+const ask = o => new Promise((ok, ng) => navigator.geolocation.getCurrentPosition(ok, ng, o));
+async function locate() {
+  if (!navigator.geolocation) return toast('このiPhoneでは現在地を使えません。');
+  toast('現在地を調べています。');
+  let p; try { p = await ask({ enableHighAccuracy: true, timeout: 20000, maximumAge: 15000 }); } catch (e) {
+    if (e.code !== 1) try { p = await ask({ enableHighAccuracy: false, timeout: 15000, maximumAge: 3e5 }); } catch (x) { e = x; }
+    if (!p) return toast(e.code === 1 ? '現在地が許可されていません。iPhoneの「設定」→「プライバシーとセキュリティ」→「位置情報サービス」→「SafariのWebサイト」で許可してください。' : '現在地が分かりませんでした。空の見える所で、もう一度押してください。');
+  }
+  gotMe(p); if (S.tab !== 'places') return;
+  // 動いたら追いかける。行き先の画面を離れたら止める
+  if (watching === null) watching = navigator.geolocation.watchPosition(q => { if (S.tab !== 'places') return stopWatch(); if (gotMe(q) && $('#sheet').hidden && $('#full').hidden) S.view === 'map' ? mapDraw() : render(true); }, () => {}, { enableHighAccuracy: true, maximumAge: 10000 });
+  M = null; render(); toast(far() ? 'いまは旅先から離れています。現地で押すと、近い順の色が付きます。' : `現在地が分かりました。誤差は約${Math.round(S.me.acc)}mです。`);
+}
+const stopWatch = () => { if (watching !== null) { navigator.geolocation.clearWatch(watching); watching = null; } };
+
+/* ---------- 地図。川、通り、駅はアプリの中に持ち、電波がなくても描ける ---------- */
+let M = null, mapPins = [];
+const mx = lo => lo / 360, my = la => (1 - Math.asinh(Math.tan(la * Math.PI / 180)) / Math.PI) / 2;
+const TC = ['#10231f', '#0b6b57', '#1c6fd0', '#b05a00'];
+function mapFit(pts, c) {
+  const xs = pts.map(p => mx(p[1])), ys = pts.map(p => my(p[0])), a = Math.min(...xs), b = Math.max(...xs), t = Math.min(...ys), u = Math.max(...ys);
+  M = { x: (a + b) / 2, y: (t + u) / 2, k: Math.min((c.clientWidth - 150) / Math.max(b - a, 2e-5), (c.clientHeight - 90) / Math.max(u - t, 2e-5)) };
+  M.x += 32 / M.k; // 右のボタンに隠れないよう、少し左へ寄せる
+}
+function mapNear(c) { const s = 2300 / 40075016 / Math.cos(S.me.at[0] * Math.PI / 180); M = { x: mx(S.me.at[1]), y: my(S.me.at[0]), k: Math.min(c.clientWidth - 64, c.clientHeight) / 2 / s }; M.x += 32 / M.k; }
+function mapAll(c) {
+  let l = shown().map(posOf).filter(Boolean).map(q => q.at);
+  // 上海と蘇州を一緒に入れると小さくなりすぎるので、街を選んでいないときは片方にする
+  if (!S.city) { const near = S.me && !far() ? S.me.at : l[0]; if (near) { const w = l.filter(a => meters(a, l.slice().sort((x, y) => meters(near, x) - meters(near, y))[0]) < 4e4); l = w; } }
+  if (S.me && l.some(a => meters(a, S.me.at) < 4e4)) l.push(S.me.at);
+  mapFit(l.length ? l : [[31.23, 121.47]], c);
+}
+function mapInit() {
+  const c = $('#map'); if (!c) return;
+  if (!M) S.me && !far() && (!S.city || shown().some(p => distTo(p) < 4e4)) ? mapNear(c) : mapAll(c);
+  mapDraw();
+  const P = new Map(); let moved = 0, last = null;
+  const mid = () => { const v = [...P.values()]; return v.length > 1 ? [(v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2, Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1])] : [v[0][0], v[0][1], 0]; };
+  const pt = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  c.onpointerdown = e => { try { c.setPointerCapture(e.pointerId); } catch (x) {} if (!P.size) moved = 0; P.set(e.pointerId, pt(e)); last = mid(); };
+  c.onpointermove = e => {
+    if (!P.has(e.pointerId)) return; P.set(e.pointerId, pt(e)); const n = mid(); moved += Math.hypot(n[0] - last[0], n[1] - last[1]) + (P.size > 1 ? 9 : 0);
+    if (P.size > 1 && last[2]) mapZoom(n[2] / last[2], n[0], n[1]);
+    M.x -= (n[0] - last[0]) / M.k; M.y -= (n[1] - last[1]) / M.k; last = n; requestAnimationFrame(mapDraw);
+  };
+  c.onpointerup = c.onpointercancel = e => { const q = pt(e); P.delete(e.pointerId); if (P.size) last = mid(); else if (moved < 8 && e.type === 'pointerup') mapTap(q); };
+}
+function mapZoom(f, x, y) {
+  const c = $('#map'); x ??= c.clientWidth / 2; y ??= c.clientHeight / 2;
+  const k = Math.min(4e8, Math.max(3e4, M.k * f)), gx = M.x + (x - c.clientWidth / 2) / M.k, gy = M.y + (y - c.clientHeight / 2) / M.k;
+  M = { k, x: gx - (x - c.clientWidth / 2) / k, y: gy - (y - c.clientHeight / 2) / k };
+}
+function mapTap([x, y]) {
+  const hit = mapPins.map(p => [Math.hypot(p.x - x, p.y - y), p]).filter(a => a[0] < 26).sort((a, b) => a[0] - b[0]).slice(0, 4);
+  $('#mapcard').innerHTML = hit.map(([, { p }]) => { const m = distTo(p); return `<button data-a="place" data-v="${p.id}"><b>${esc(p.ja)}</b><span>${m === null ? esc(p.type || '') : dtext(m)}${posOf(p).rough ? '（位置はおおよそ）' : ''}</span></button>`; }).join('');
+}
+function mapDraw() {
+  const c = $('#map'); if (!c || !M) return;
+  const w = c.clientWidth, h = c.clientHeight, r = Math.min(3, devicePixelRatio || 1), g = c.getContext('2d');
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#f4f6f1'; g.fillRect(0, 0, w, h);
+  const X = lo => (mx(lo) - M.x) * M.k + w / 2, Y = la => (my(la) - M.y) * M.k + h / 2, ppm = M.k / 40075016 / Math.cos(31.25 * Math.PI / 180);
+  const line = l => { g.beginPath(); for (let i = 0; i < l.length; i += 2) g[i ? 'lineTo' : 'moveTo'](X(l[i + 1]), Y(l[i])); g.stroke(); };
+  const box = [], free = (x, y, a, b) => { if (x < 2 || y < 2 || x + a > w - 2 || y + b > h - 2 || box.some(q => x < q[0] + q[2] && x + a > q[0] && y < q[1] + q[3] && y + b > q[1])) return false; box.push([x, y, a, b]); return true; };
+  const text = (t, x, y, col, font, force) => { g.font = font; const a = g.measureText(t).width; if (!force && !free(x, y - 11, a + 2, 15)) return false; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.95)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); return true; };
+  const F = '"Hiragino Sans","Noto Sans JP","PingFang SC",sans-serif';
+  g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#b9dcea';
+  for (const v of D.map.water) { g.lineWidth = Math.max(2, v.w * ppm); v.l.forEach(line); }
+  for (const pass of [0, 1]) for (const v of D.map.roads) { g.strokeStyle = pass ? '#ffffff' : '#c9d2cc'; g.lineWidth = Math.max(pass ? 1 : 2, Math.min(9, 14 * ppm) + (pass ? 0 : 2)); v.l.forEach(line); }
+  if (S.me) {
+    const x = X(S.me.at[1]), y = Y(S.me.at[0]);
+    g.setLineDash([6, 6]); g.lineWidth = 1.5; [500, 1000, 2000].forEach((m, i) => { g.strokeStyle = TC[i + 1]; g.beginPath(); g.arc(x, y, m * ppm, 0, 7); g.stroke(); }); g.setLineDash([]);
+    if (S.me.acc) { g.fillStyle = 'rgba(28,111,208,.14)'; g.beginPath(); g.arc(x, y, Math.max(10, S.me.acc * ppm), 0, 7); g.fill(); }
+  }
+  mapPins = shown().map(p => ({ p, q: posOf(p) })).filter(o => o.q).map(o => ({ p: o.p, x: X(o.q.at[1]), y: Y(o.q.at[0]), t: tier(distTo(o.p)) })).filter(o => o.x > -20 && o.y > -20 && o.x < w + 20 && o.y < h + 20);
+  mapPins.forEach(o => box.push([o.x - 9, o.y - 9, 18, 18]));
+  const chain = mapPins.slice().sort((a, b) => (a.t || 9) - (b.t || 9));
+  for (const o of chain) { const n = o.p.ja.replace(/（.*?）/g, ''); g.font = '700 12px ' + F; const a = g.measureText(n).width; text(n, o.x + 12, o.y + 4, TC[o.t], '700 12px ' + F) || text(n, o.x - 14 - a, o.y + 4, TC[o.t], '700 12px ' + F) || text(n, o.x - a / 2, o.y + 23, TC[o.t], '700 12px ' + F) || text(n, o.x - a / 2, o.y - 13, TC[o.t], '700 12px ' + F); }
+  for (const s of D.map.st) { const x = X(s.at[1]), y = Y(s.at[0]); if (x < 0 || y < 0 || x > w || y > h) continue; g.fillStyle = '#6b5b95'; g.fillRect(x - 3.5, y - 3.5, 7, 7); if (ppm > .02) text(s.n + (s.n.endsWith('站') ? '' : '駅'), x + 7, y + 4, '#5a4a86', '500 11px ' + F); }
+  if (ppm > .035) for (const v of D.map.roads) for (const l of v.l) { const i = Math.floor(l.length / 4) * 2; if (text(v.n, X(l[i + 1]) - 18, Y(l[i]) + 4, '#6a756f', '500 11px ' + F)) break; }
+  for (const o of mapPins.slice().sort((a, b) => (b.t || 9) - (a.t || 9))) { g.beginPath(); g.arc(o.x, o.y, 8, 0, 7); g.fillStyle = TC[o.t]; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke(); }
+  if (S.me) { const x = X(S.me.at[1]), y = Y(S.me.at[0]); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = '#e0245e'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); text('現在地', x - 18, y - 15, '#b3123f', '700 13px ' + F, true); }
+  const len = [100, 200, 500, 1000, 2000, 5000, 10000, 20000].find(m => m * ppm > 50) || 20000, sx = 12, sy = h - 26;
+  g.lineWidth = 2; g.strokeStyle = '#10231f'; g.beginPath(); g.moveTo(sx, sy - 5); g.lineTo(sx, sy); g.lineTo(sx + len * ppm, sy); g.lineTo(sx + len * ppm, sy - 5); g.stroke(); text(len < 1000 ? len + 'm' : len / 1000 + 'km', sx + 4, sy - 6, '#10231f', '700 12px ' + F, true);
+}
+addEventListener('resize', () => mapDraw());
 
 /* ---------- 天気と為替。電波があるときだけ取り、最後に取れた値を残す ---------- */
 const CITY = { 上海: [31.23, 121.47], 蘇州: [31.3, 120.62] };
@@ -252,7 +364,7 @@ function openItem(id) {
 function openPlace(id) {
   const p = place(id); if (!p) return; const x = { zh: p.zh, addr: p.addr, p }, own = U.places.some(q => q.id === id);
   const src = p.src;
-  sheet(p.ja, `<p lang="zh-Hans" style="font-size:24px;font-weight:600">${esc(p.zh)}</p><p lang="zh-Hans">${esc(p.addr || '')}</p>${p.note ? `<p style="margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.note)}</p>` : ''}${U.pnotes[id] ? `<p class="mine" style="margin-top:8px">${esc(U.pnotes[id])}</p>` : ''}${p.rec ? `<div class="recbox"><b>${esc(p.rec.by)}のおすすめ</b><p>${esc(p.rec.text)}</p><a href="${esc(p.rec.url)}">もとの記事</a></div>` : ''}<dl class="kv">${[['最寄り駅', p.station], ['営業時間', p.hours], ['予約', p.booking]].map(([k, v]) => own && !v ? '' : `<dt>${k}</dt><dd>${v ? esc(v) : '<span class="tag un">未確認</span>'}</dd>`).join('')}${src ? `<dt>情報の元</dt><dd><span class="tag ${src.official ? 'ok' : 'un'}">${src.official ? '公式' : '非公式'}</span> ${srcLink(src)}</dd><dt>確認日</dt><dd>${esc(p.checked)}</dd>` : ''}</dl>${p.zh || p.addr ? `<button class="btn" data-a="paddr" data-v="${id}">住所を見せる</button>${goBtns(x)}` : ''}<div class="stack"><button class="btn" data-a="pmemo" data-v="${id}">${U.pnotes[id] ? '自分のメモを書き直す' : '自分のメモを書く'}</button></div>${own ? `<div class="stack"><button class="btn" data-a="placeedit" data-v="${id}">この場所を書き直す</button><button class="btn" data-a="placedel" data-v="${id}">この場所を消す</button></div>` : ''}${pick('pday', '予定に入れる日', dayOpts(), S.day)}`,
+  sheet(p.ja, `<p lang="zh-Hans" style="font-size:24px;font-weight:600">${esc(p.zh)}</p><p lang="zh-Hans">${esc(p.addr || '')}</p>${p.note ? `<p style="margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.note)}</p>` : ''}${U.pnotes[id] ? `<p class="mine" style="margin-top:8px">${esc(U.pnotes[id])}</p>` : ''}${distTo(p) === null ? '' : `<p class="dist" style="margin-top:8px">${dtext(distTo(p))}${posOf(p).rough ? '（位置はおおよそ）' : ''}</p>`}${p.rec ? `<div class="recbox"><b>${esc(p.rec.by)}のおすすめ</b><p>${esc(p.rec.text)}</p><a href="${esc(p.rec.url)}">もとの記事</a></div>` : ''}<dl class="kv">${[['最寄り駅', p.station], ['営業時間', p.hours], ['予約', p.booking]].map(([k, v]) => own && !v ? '' : `<dt>${k}</dt><dd>${v ? esc(v) : '<span class="tag un">未確認</span>'}</dd>`).join('')}${src ? `<dt>情報の元</dt><dd><span class="tag ${src.official ? 'ok' : 'un'}">${src.official ? '公式' : '非公式'}</span> ${srcLink(src)}</dd><dt>確認日</dt><dd>${esc(p.checked)}</dd>` : ''}</dl>${p.zh || p.addr ? `<button class="btn" data-a="paddr" data-v="${id}">住所を見せる</button>${goBtns(x)}` : ''}<div class="stack"><button class="btn" data-a="pmemo" data-v="${id}">${U.pnotes[id] ? '自分のメモを書き直す' : '自分のメモを書く'}</button><button class="btn" data-a="here" data-v="${id}">いまいる所をこの場所の位置にする</button></div>${own ? `<div class="stack"><button class="btn" data-a="placeedit" data-v="${id}">この場所を書き直す</button><button class="btn" data-a="placedel" data-v="${id}">この場所を消す</button></div>` : ''}${pick('pday', '予定に入れる日', dayOpts(), S.day)}`,
     `<button class="btn save" data-a="padd" data-v="${id}">この日の予定に足す</button>`);
 }
 
@@ -341,6 +453,7 @@ async function receive(file) {
     if (j.notes && typeof j.notes === 'object') for (const k in j.notes) if (/^[\w-]{1,60}$/.test(k) && !U.notes[k]) U.notes[k] = j.notes[k];
     if (j.days && typeof j.days === 'object') for (const k in j.days) if (dayOf(k) && isStr(j.days[k] || {}, ['city', 'rain'])) U.days[k] = { city: j.days[k].city, rain: j.days[k].rain };
     if (j.pnotes && typeof j.pnotes === 'object') for (const k in j.pnotes) if (/^[\w-]{1,60}$/.test(k) && typeof j.pnotes[k] === 'string' && !U.pnotes[k]) U.pnotes[k] = j.pnotes[k];
+    if (j.ats && typeof j.ats === 'object') for (const k in j.ats) { const a = j.ats[k]; if (/^[\w-]{1,60}$/.test(k) && Array.isArray(a) && a.length === 2 && a.every(Number.isFinite) && Math.abs(a[0]) <= 85 && Math.abs(a[1]) <= 180 && !U.ats[k]) U.ats[k] = a; }
     setDays(); await saveU(); S.tab = 'today'; render(); return toast('予定と予約を受け取りました。');
   }
   if (j.kind !== 'records') return toast('このファイルは読めませんでした。');
@@ -368,9 +481,13 @@ async function move(id, dir) {
 }
 const last = day => Math.max(0, ...plan(day).map(x => x.pos)) + 1000;
 const A = {
-  tab: v => { S.tab = v; if (v === 'today' && dayOf(today())) S.day = today(); render(); },
+  view: v => { S.view = v; M = null; render(); },
+  unfilter: () => { S.pday = S.show = ''; M = null; render(); },
+  locate, mall: () => { mapAll($('#map')); mapDraw(); }, mnear: () => { mapNear($('#map')); mapDraw(); }, mzoom: v => { mapZoom(+v); mapDraw(); },
+  here: async v => { if (!navigator.geolocation) return toast('このiPhoneでは現在地を使えません。'); toast('現在地を調べています。'); let q; try { q = await ask({ enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 }); } catch (e) { return toast('現在地が分かりませんでした。位置情報の許可を確かめてください。'); } const old = U.ats[v]; U.ats[v] = [+q.coords.latitude.toFixed(5), +q.coords.longitude.toFixed(5)]; await saveU(); toast(`いまいる所を位置にしました。誤差は約${Math.round(q.coords.accuracy)}mです。`, () => { if (old) U.ats[v] = old; else delete U.ats[v]; return saveU(); }); },
+  tab: v => { S.tab = v; if (v !== 'places') stopWatch(); if (v === 'today' && dayOf(today())) S.day = today(); render(); },
   day: v => { S.day = v; render(); },
-  city: v => { S.city = v; render(true); }, type: v => { S.type = v; render(true); }, pday: v => { S.pday = v; render(true); },
+  city: v => { S.city = v; M = null; render(true); }, type: v => { S.type = v; M = null; render(true); }, pday: v => { S.pday = v; render(true); },
   wcat: v => { S.wcat = v; S.word = null; render(); }, word: v => { S.word = v; render(); }, rec: v => { S.rec = v; render(); },
   close: () => { if (sheetName === 'form') { readForm(); if (F.title || F.memo || F.photos.length || F.amount !== '') toast('書きかけは残してあります。もう一度開くと続きから書けます。'); else noDraft(); } close(); render(true); },
   item: openItem, place: openPlace,
@@ -389,7 +506,7 @@ const A = {
   itemadd: async () => { if (!val('ntitle')) return toast('名前を入れてください。'); U.items.push({ id: uid('i'), day: S.day, pos: last(S.day), title: val('ntitle'), time: val('ntime'), zh: val('nzh'), addr: val('naddr'), note: val('nnote') }); await saveU(); close(); render(true); },
   padd: async v => { const day = val('pday'); U.items.push({ id: uid('i'), day, pos: last(day), place: v }); await saveU(); close(); render(true); toast(`${md(day)}の予定に足しました。`); },
   show: v => { S.show = v; render(true); },
-  rainy: () => { const c = wxCity(dayOf(S.day)); S.tab = 'places'; S.city = c; S.type = ''; S.pday = ''; S.show = 'indoor'; render(); },
+  rainy: () => { const c = wxCity(dayOf(S.day)); S.tab = 'places'; S.view = 'list'; S.city = c; S.type = ''; S.pday = ''; S.show = 'indoor'; render(); },
   placenew: () => sheet('見つけた場所を足す', place1({}), '<button class="btn save" data-a="placeadd">足す</button>'),
   placeedit: v => sheet('場所を書き直す', place1(U.places.find(x => x.id === v)), `<button class="btn save" data-a="placeadd" data-v="${v}">保存する</button>`),
   pread: () => { const t = val('ppaste'); if (!t) return toast('コピーした文章を上の欄に貼りつけてください。'); const p = readPaste(t); if (p.zh) { $('#pzh').value = p.zh; if (!val('pja')) $('#pja').value = p.zh; } if (p.addr) $('#paddr').value = p.addr; $('#pcity').value = p.city; if (!val('pnote') && p.url) $('#pnote').value = p.url; toast(p.addr ? '名前と住所を入れました。合っているか見てください。' : p.zh ? '名前だけ入れました。住所は見つかりませんでした。' : '読み取れませんでした。下の欄に直接入れてください。'); },
@@ -423,7 +540,7 @@ const A = {
   ratesave: async () => { const n = num(val('rjpy')); if (!n) return toast('数字を入れてください。'); U.rate = { jpy: n, date: today() }; await saveU(); close(); render(true); },
   exp: () => { const ds = [...new Set(recs().map(r => r.date))].sort(); if (!ds.length) return toast('書き出す記録がまだありません。'); sheet('記録を書き出す', `<p>写真が多いときは、1日ずつ書き出すとファイルが小さくなります。</p>${pick('eday', '書き出す日', [['', 'すべての日'], ...ds.map(d => [d, md(d)])], '')}`, '<button class="btn save" data-a="expmake">ファイルを作る</button>'); },
   expmake: async (v, b) => { b.disabled = true; b.textContent = '作っています'; try { offer(await makeExport(val('eday'))); } catch (e) { console.error(e); close(); toast('作れませんでした。1日ずつ書き出してください。'); } },
-  exp2: () => offer({ file: new File([JSON.stringify({ app: 'tabimado', v: 1, kind: 'plan', items: U.items, places: U.places, bookings: U.bookings, edits: U.edits, notes: U.notes, days: U.days, pnotes: U.pnotes })], 'tabi-yotei.json', { type: 'application/json' }), text: '予定と予約（予約番号とメモを含みます。もう1台のiPhoneにだけ渡してください）' }),
+  exp2: () => offer({ file: new File([JSON.stringify({ app: 'tabimado', v: 1, kind: 'plan', items: U.items, places: U.places, bookings: U.bookings, edits: U.edits, notes: U.notes, days: U.days, pnotes: U.pnotes, ats: U.ats })], 'tabi-yotei.json', { type: 'application/json' }), text: '予定と予約（予約番号とメモを含みます。もう1台のiPhoneにだけ渡してください）' }),
   share, update: () => { S.updating = true; S.reg.waiting?.postMessage('update'); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) Promise.resolve(A[b.dataset.a](b.dataset.v, b)).catch(fail); });
@@ -441,7 +558,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#full').hidden) A.unfull(); else if (!$('#sheet').hidden) A.close(); } });
 // 画面に戻ったとき、日付が変わっていれば今日へ進める
 let seen = today();
-document.addEventListener('visibilitychange', () => { if (document.hidden || !D) return; if (today() !== seen) { seen = today(); if (dayOf(seen)) S.day = seen; } if (S.tab === 'today' && $('#sheet').hidden) render(true); S.reg?.update().catch(() => {}); net(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return stopWatch(); if (!D) return; if (today() !== seen) { seen = today(); if (dayOf(seen)) S.day = seen; } if (S.tab === 'today' && $('#sheet').hidden) render(true); S.reg?.update().catch(() => {}); net(); });
 addEventListener('online', () => { if (D && db) net(); });
 setInterval(() => { if (D && S.tab === 'today' && !document.hidden && $('#sheet').hidden && $('#full').hidden) render(true); }, 60000);
 

@@ -116,3 +116,14 @@ textarea{min-height:90px!important;resize:vertical}
 .card.row{flex-wrap:wrap}.card.row>span{flex:1 1 170px}
 .recby{display:inline-block;margin-top:4px;background:var(--soft);color:var(--save);border-radius:6px;padding:1px 8px;font-size:13px;font-weight:700}
 .recbox{background:#f1f9f5;border-left:5px solid var(--save);padding:10px 14px;margin-top:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;margin:12px 20px 0;border:2px solid var(--ink);border-radius:12px;overflow:hidden}.seg button{border:0;background:#fff;min-height:44px;font-weight:700}.seg [aria-pressed=true]{background:var(--ink);color:#fff}
+main.fix{overflow:hidden;padding:0}.mapv{height:100%;display:flex;flex-direction:column}.mapv>*{flex:none}.mapv .mapbox{flex:1;position:relative;min-height:220px;border-top:1.5px solid var(--line)}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.mapb{position:absolute;right:10px;top:10px;display:grid;gap:8px}.mapb button{min-width:48px;height:46px;border:2px solid var(--ink);border-radius:10px;background:#fff;font-weight:700;padding:0 6px}
+.osm{position:absolute;right:6px;bottom:3px;font-size:10px;color:#47605a;background:rgba(255,255,255,.8);padding:0 4px}
+#mapcard{position:absolute;left:10px;right:72px;bottom:46px;display:grid;gap:6px}#mapcard button{border:2px solid var(--ink);background:#fff;border-radius:10px;padding:6px 12px;text-align:left;min-height:46px}#mapcard b{display:block}#mapcard span{font-size:13px;color:var(--sub)}
+.fl{padding:0 20px 8px;font-size:14px}.fl button{border:0;background:var(--soft);border-radius:8px;min-height:36px;margin-left:8px;font-weight:700}
+.near{padding:0 20px 12px}.near0{padding-top:0}.leg{display:flex;gap:6px;margin-bottom:6px}.leg span{flex:1;text-align:center;border-radius:6px;font-size:13px;font-weight:700;padding:4px 0}
+.dist{display:block;font-weight:700;font-size:15px}
+.t1{background:#bfe8d6;box-shadow:inset 7px 0 0 #0b6b57}.t2{background:#d6e8fb;box-shadow:inset 7px 0 0 #1c6fd0}.t3{background:#ffeccc;box-shadow:inset 7px 0 0 #b05a00}
+.t1 .sub,.t2 .sub,.t3 .sub,.t1 [lang],.t2 [lang],.t3 [lang]{color:#2c423c}
