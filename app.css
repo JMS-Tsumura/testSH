@@ -108,3 +108,7 @@ textarea{min-height:90px!important;resize:vertical}
 #toast div{pointer-events:auto;background:var(--ink);color:#fff;border-radius:12px;padding:8px 8px 8px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px}
 #toast button{border:0;border-radius:8px;background:var(--now);color:var(--ink);font-weight:700;min-height:44px;padding:0 14px;flex:none}
 @media (min-width:700px){body{max-width:480px;margin:0 auto}#sheet,#full{max-width:480px;margin:0 auto}}
+
+.wx{background:var(--tint);padding:10px 20px;display:flex;flex-direction:column;border-bottom:1.5px solid var(--line)}.wx b{font-size:17px}.wx span{font-size:14px;color:var(--sub)}
+.mine{display:inline-block;background:#fff6d1;border-radius:6px;padding:2px 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.card a[href^="tel:"]{flex:none;white-space:nowrap}.card.row>span{flex:1}

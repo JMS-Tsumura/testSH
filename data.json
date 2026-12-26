@@ -1,5 +1,5 @@
 {
- "version": "2026-12-26c",
+ "version": "2026-12-27a",
  "rate": {
   "jpy": 24.23,
   "date": "2026-12-25",
@@ -65,7 +65,8 @@
     "url": "https://us.trip.com/moments/detail/shanghai-2-156337750/",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "indoor": true
   },
   {
    "id": "qiju",
@@ -83,7 +84,8 @@
     "url": "https://note.com/marico_1104/n/ncb2b33c07c38",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "indoor": true
   },
   {
    "id": "perfumerh",
@@ -101,7 +103,8 @@
     "url": "https://note.com/marico_1104/n/ncb2b33c07c38",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "indoor": true
   },
   {
    "id": "laporte",
@@ -119,7 +122,8 @@
     "url": "https://note.com/marico_1104/n/ncb2b33c07c38",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "indoor": true
   },
   {
    "id": "harmay",
@@ -137,7 +141,8 @@
     "url": "https://www.smartshanghai.com/venue/34712/harmay_wukang_lu",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "indoor": true
   },
   {
    "id": "wukang",
@@ -209,7 +214,8 @@
     "url": "https://www.smartshanghai.com/venue/15274/mifa_1862_art_center",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "indoor": true
   },
   {
    "id": "panlong",
@@ -263,7 +269,8 @@
     "url": "https://www.shanghaimuseum.net/mu/frontend/pg/m/index",
     "official": true
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "indoor": true
   },
   {
    "id": "shbwg",
@@ -281,7 +288,8 @@
     "url": "https://www.shanghaimuseum.net/mu/frontend/pg/m/index",
     "official": true
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "indoor": true
   },
   {
    "id": "pingjiang",
@@ -317,7 +325,8 @@
     "url": "https://hk.trip.com/moments/poi-shuangta-market-31803757/",
     "official": false
    },
-   "checked": "2026-12-26"
+   "checked": "2026-12-26",
+   "indoor": true
   },
   {
    "id": "shiquan",
@@ -354,6 +363,247 @@
     "official": false
    },
    "checked": "2026-12-26"
+  },
+  {
+   "id": "jiajia",
+   "ja": "佳家湯包（小籠包）",
+   "zh": "佳家汤包",
+   "addr": "上海市黄浦区黄河路90号",
+   "city": "上海",
+   "type": "食べる",
+   "station": "地下鉄1・2・8号線 人民広場駅（人民广场）から歩いて5分ほど",
+   "hours": "7:30〜20:00ごろ。売り切れたら終わり（2025年5月の情報）",
+   "booking": "",
+   "note": "気軽な小籠包の人気店。上海博物館の人民広場館にも近い",
+   "src": {
+    "label": "るるぶ＆more.",
+    "url": "https://plus.rurubu.jp/article/933063804",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true
+  },
+  {
+   "id": "lailai",
+   "ja": "萊萊小籠（小籠包）",
+   "zh": "莱莱小笼",
+   "addr": "上海市黄浦区天津路506号",
+   "city": "上海",
+   "type": "食べる",
+   "station": "地下鉄1・2・8号線 人民広場駅（人民广场）から歩いて7分ほど",
+   "hours": "8:00〜14:00、15:00〜20:00（2025年5月の情報）",
+   "booking": "",
+   "note": "南京東路に近い小籠包の店",
+   "src": {
+    "label": "るるぶ＆more.",
+    "url": "https://plus.rurubu.jp/article/933063804",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true
+  },
+  {
+   "id": "lanxin",
+   "ja": "蘭心餐庁（上海の家庭料理）",
+   "zh": "兰心餐厅",
+   "addr": "上海市黄浦区进贤路130号",
+   "city": "上海",
+   "type": "食べる",
+   "station": "",
+   "hours": "",
+   "booking": "",
+   "note": "1980年代からの小さな店。紅焼肉、油爆蝦など。現金だけとの案内があるので、現金を持って行く。並ぶことが多い",
+   "src": {
+    "label": "ミシュランガイド",
+    "url": "https://guide.michelin.com/sg/zh_CN/shanghai-municipality/shanghai/restaurant/lan-xin-jinxian-road",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true
+  },
+  {
+   "id": "rac",
+   "ja": "RAC（そば粉のガレット）",
+   "zh": "RAC BAR",
+   "addr": "上海市徐汇区安福路322号6幢",
+   "city": "上海",
+   "type": "食べる",
+   "station": "",
+   "hours": "8:00ごろ〜夜。曜日で変わるので、行く前に確かめる",
+   "booking": "",
+   "note": "安福路と武康路の角の近く。29日のお昼の候補。1人100〜200元ほど",
+   "src": {
+    "label": "Trip.com の投稿",
+    "url": "https://hk.trip.com/moments/poi-rac-bar-57285498/",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true
+  },
+  {
+   "id": "popmart",
+   "ja": "POP MART 旗艦店",
+   "zh": "泡泡玛特全球旗舰店",
+   "addr": "上海市黄浦区南京东路299号宏伊国际广场",
+   "city": "上海",
+   "type": "買う",
+   "station": "地下鉄2・10号線 南京東路駅（南京东路）",
+   "hours": "10:00〜22:00ごろ（23:00までとの情報もある）",
+   "booking": "",
+   "note": "LABUBUなどのフィギュアの大きな店。大晦日の夜は近づかない",
+   "src": {
+    "label": "Trip.com の投稿",
+    "url": "https://jp.trip.com/moments/poi-pop-mart-global-flagship-store-135118435/",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true
+  },
+  {
+   "id": "zx",
+   "ja": "百聯ZX（アニメの商業施設）",
+   "zh": "百联ZX创趣场",
+   "addr": "",
+   "city": "上海",
+   "type": "買う",
+   "station": "地下鉄2・10号線 南京東路駅（南京东路）",
+   "hours": "",
+   "booking": "",
+   "note": "南京路の歩行者天国にある7階建て。アニメやゲームの店と展示が集まる。大晦日の夜は近づかない",
+   "src": {
+    "label": "新華網",
+    "url": "https://www.news.cn/fortune/20260210/f3229bbeedf7410e941a3b98f22a0db9/c.html",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true
+  },
+  {
+   "id": "yaba",
+   "ja": "哑巴生煎（焼き小籠包）",
+   "zh": "哑巴生煎 临顿路店",
+   "addr": "江苏省苏州市姑苏区临顿路温家岸12号",
+   "city": "蘇州",
+   "type": "食べる",
+   "station": "地下鉄1号線 臨頓路駅（临顿路）が近い",
+   "hours": "6:30〜19:30",
+   "booking": "",
+   "note": "平江路から歩ける生煎の店。1人20〜30元ほど",
+   "src": {
+    "label": "Trip.com",
+    "url": "https://hk.trip.com/restaurant/china/suzhou/detail/yaba-shengjian-475546/",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true
+  },
+  {
+   "id": "tongdexing",
+   "ja": "同得興（蘇州の麺）",
+   "zh": "同得兴 十全街店",
+   "addr": "江苏省苏州市姑苏区十全街624号",
+   "city": "蘇州",
+   "type": "食べる",
+   "station": "",
+   "hours": "朝からお昼すぎまでで、13時ごろに閉まるとの情報がある（2023年）",
+   "booking": "",
+   "note": "豚の角煮をのせた麺が名物。十全街を午後に歩くなら間に合わないことがある",
+   "src": {
+    "label": "Ctrip",
+    "url": "https://you.ctrip.com/food/11/5124073.html",
+    "official": false
+   },
+   "checked": "2026-12-27",
+   "indoor": true
+  }
+ ],
+ "tips": [
+  {
+   "title": "乗り物と支払い",
+   "items": [
+    {
+     "t": "上海の地下鉄",
+     "x": "タッチ決済のできるVisa、Mastercard、JCB、American Expressのカードなら、改札にかざして入れます。出るときも同じカードを使います。1人に1枚いります。入れないカードもあるので、だめなら窓口か、Alipayの乗車コードを使います。",
+     "src": {
+      "label": "上海市口岸办公室",
+      "url": "https://kab.sww.sh.gov.cn/xwzx/001001/20250630/e8cb8615-cf77-4c64-b41c-de4039d6a798.html",
+      "official": true
+     }
+    },
+    {
+     "t": "蘇州の地下鉄",
+     "x": "駅の窓口で、外国のVisa、Mastercard、JCBなどのカードを使えます（2024年の発表）。改札にそのままかざせるかは確認できていません。窓口で切符を買うのが確実です。",
+     "src": {
+      "label": "腾讯新闻",
+      "url": "https://news.qq.com/rain/a/20240502A0042F00",
+      "official": false
+     }
+    },
+    {
+     "t": "車を呼ぶ",
+     "x": "Alipayの中で「DiDi」を探して開きます。電話番号の確認がいるので、日本にいる間に一度開いておくと安心です。行き先は、このアプリの中国語の名前をコピーして入れます。",
+     "src": {
+      "label": "Wise",
+      "url": "https://wise.com/sg/blog/how-to-use-didi-china",
+      "official": false
+     }
+    },
+    {
+     "t": "外国のカードの手数料",
+     "x": "WeChat Payは、外国のカードだと1回200元以上で3%の手数料がかかります。200元未満はかかりません（2026年3月の案内。初めて登録したカードには期間つきの割引もあります）。Alipayは案内が分かれているので、払う前の画面で確かめます。",
+     "src": {
+      "label": "北京市",
+      "url": "https://english.beijing.gov.cn/travellinginbeijing/essentials/inboundtourismfacilitationmeasures/202603/t20260326_4566766.html",
+      "official": true
+     }
+    }
+   ]
+  },
+  {
+   "title": "通信",
+   "items": [
+    {
+     "t": "povoの海外トッピング",
+     "x": "中国・香港・マカオ向けは、1GB・3日間が680円、3GB・7日間が1,980円。povoのアプリで買い、着いたら「設定」→「モバイル通信」でデータローミングをオンにします。日本にいる間に買っておけます。",
+     "src": {
+      "label": "povo",
+      "url": "https://povo.jp/international_roaming/",
+      "official": true
+     }
+    },
+    {
+     "t": "容量の目安と注意",
+     "x": "28日から1日までは5日間なので、3日間のものは途中で切れます。使い切ると、期間中は次の海外トッピングを買えないとの情報があります。宿ではWi-Fiを使い、動画と写真の送信はそこでします。電話は、かかってきたものに出るだけでも1分145円かかります。",
+     "src": {
+      "label": "海外スマホ",
+      "url": "https://kaigai-sumaho.com/carrier/povo2/china/",
+      "official": false
+     }
+    }
+   ]
+  },
+  {
+   "title": "買い物の免税",
+   "items": [
+    {
+     "t": "条件",
+     "x": "同じ日に、同じ「退税」の店で200元以上買うと対象です。店でパスポートを見せ、申請の書類と領収書（发票）をもらいます。使わず、開けずに持ち帰ります。",
+     "src": {
+      "label": "上海市税務局",
+      "url": "https://shanghai.chinatax.gov.cn/zcfw/rdwd/202608/t481206.html",
+      "official": true
+     }
+    },
+    {
+     "t": "虹橋空港 第1ターミナルで",
+     "x": "荷物を預ける前に、2階の国際線入口の近くにある税関で品物と書類を見せます。保安検査のあと、T09搭乗口の向かいの窓口で受け取ります。戻るのは買った額の6〜9%ほど。窓口の場所は変わることがあります。",
+     "src": {
+      "label": "Shanghai Story Map",
+      "url": "https://shanghaistorymap.com/zh-hant/plan/tax-refunds-in-shanghai/",
+      "official": false
+     }
+    }
+   ]
   }
  ],
  "phrases": [
@@ -437,320 +687,376 @@
   {
    "id": "w12",
    "cat": "食べる",
+   "ja": "甘さと氷を少なめにしてください",
+   "zh": "请少糖、少冰。",
+   "py": "qǐng shǎo táng, shǎo bīng."
+  },
+  {
+   "id": "w13",
+   "cat": "食べる",
+   "ja": "温かい飲み物にしてください",
+   "zh": "请给我做热的。",
+   "py": "qǐng gěi wǒ zuò rè de."
+  },
+  {
+   "id": "w14",
+   "cat": "食べる",
    "ja": "とてもおいしかったです",
    "zh": "非常好吃，谢谢！",
    "py": "fēi cháng hǎo chī, xiè xiè!"
   },
   {
-   "id": "w13",
+   "id": "w15",
    "cat": "買う",
    "ja": "いくらですか",
    "zh": "这个多少钱？",
    "py": "zhè ge duō shǎo qián?"
   },
   {
-   "id": "w14",
+   "id": "w16",
    "cat": "買う",
    "ja": "ほかの色はありますか",
    "zh": "有别的颜色吗？",
    "py": "yǒu bié de yán sè ma?"
   },
   {
-   "id": "w15",
+   "id": "w17",
    "cat": "買う",
    "ja": "もう少し小さいものはありますか",
    "zh": "有小一点的吗？",
    "py": "yǒu xiǎo yì diǎn de ma?"
   },
   {
-   "id": "w16",
+   "id": "w18",
    "cat": "買う",
    "ja": "手に取って見てもいいですか",
    "zh": "可以拿起来看看吗？",
    "py": "kě yǐ ná qǐ lái kàn kàn ma?"
   },
   {
-   "id": "w17",
+   "id": "w19",
    "cat": "買う",
    "ja": "写真を撮ってもいいですか",
    "zh": "可以拍照吗？",
    "py": "kě yǐ pāi zhào ma?"
   },
   {
-   "id": "w18",
+   "id": "w20",
    "cat": "買う",
    "ja": "これをください",
    "zh": "我要买这个。",
    "py": "wǒ yào mǎi zhè ge."
   },
   {
-   "id": "w19",
+   "id": "w21",
    "cat": "買う",
    "ja": "割れないように包んでください",
    "zh": "请帮我包好，别让它碎了。我要带回日本。",
    "py": "qǐng bāng wǒ bāo hǎo, bié ràng tā suì le. wǒ yào dài huí Rìběn."
   },
   {
-   "id": "w20",
+   "id": "w22",
    "cat": "買う",
    "ja": "袋をください",
    "zh": "请给我一个袋子。",
    "py": "qǐng gěi wǒ yí gè dài zi."
   },
   {
-   "id": "w21",
+   "id": "w23",
    "cat": "買う",
    "ja": "領収書をください",
    "zh": "请给我一张收据。",
    "py": "qǐng gěi wǒ yī zhāng shōu jù."
   },
   {
-   "id": "w22",
+   "id": "w24",
    "cat": "買う",
    "ja": "見ているだけです",
    "zh": "我先随便看看，谢谢。",
    "py": "wǒ xiān suí biàn kàn kàn, xiè xiè."
   },
   {
-   "id": "w23",
+   "id": "w25",
+   "cat": "買う",
+   "ja": "香りを試してもいいですか",
+   "zh": "可以试一下香味吗？",
+   "py": "kě yǐ shì yī xià xiāng wèi ma?"
+  },
+  {
+   "id": "w26",
+   "cat": "買う",
+   "ja": "外国のカードは使えますか",
+   "zh": "可以刷外国的信用卡吗？",
+   "py": "kě yǐ shuā wài guó de xìn yòng kǎ ma?"
+  },
+  {
+   "id": "w27",
+   "cat": "買う",
+   "ja": "Alipayで払えますか",
+   "zh": "可以用支付宝付款吗？",
+   "py": "kě yǐ yòng zhī fù bǎo fù kuǎn ma?"
+  },
+  {
+   "id": "w28",
+   "cat": "買う",
+   "ja": "免税の書類をください",
+   "zh": "我想办理离境退税，请给我开退税申请单。",
+   "py": "wǒ xiǎng bàn lǐ lí jìng tuì shuì, qǐng gěi wǒ kāi tuì shuì shēn qǐng dān."
+  },
+  {
+   "id": "w29",
    "cat": "移動",
    "ja": "この住所まで行ってください",
    "zh": "请送我们到这个地址。",
    "py": "qǐng sòng wǒ men dào zhè ge dì zhǐ."
   },
   {
-   "id": "w24",
+   "id": "w30",
    "cat": "移動",
    "ja": "ここまでどのくらいかかりますか",
    "zh": "到这里大概要多长时间？",
    "py": "dào zhè lǐ dà gài yào duō cháng shí jiān?"
   },
   {
-   "id": "w25",
+   "id": "w31",
    "cat": "移動",
    "ja": "ここで降ろしてください",
    "zh": "请在这里停车。",
    "py": "qǐng zài zhè lǐ tíng chē."
   },
   {
-   "id": "w26",
+   "id": "w32",
    "cat": "移動",
    "ja": "トランクを開けてください",
    "zh": "请帮我开一下后备箱。",
    "py": "qǐng bāng wǒ kāi yī xià hòu bèi xiāng."
   },
   {
-   "id": "w27",
+   "id": "w33",
    "cat": "移動",
    "ja": "地下鉄の駅はどこですか",
    "zh": "请问地铁站在哪里？",
    "py": "qǐng wèn dì tiě zhàn zài nǎ lǐ?"
   },
   {
-   "id": "w28",
+   "id": "w34",
    "cat": "移動",
    "ja": "この駅へ行くのはどのホームですか",
    "zh": "去这一站，应该在哪个站台坐车？",
    "py": "qù zhè yī zhàn, yīng gāi zài nǎ ge zhàn tái zuò chē?"
   },
   {
-   "id": "w29",
+   "id": "w35",
    "cat": "移動",
    "ja": "どこで乗り換えますか",
    "zh": "请问在哪一站换乘？",
    "py": "qǐng wèn zài nǎ yī zhàn huàn chéng?"
   },
   {
-   "id": "w30",
+   "id": "w36",
    "cat": "移動",
    "ja": "終電は何時ですか",
    "zh": "末班车是几点？",
    "py": "mò bān chē shì jǐ diǎn?"
   },
   {
-   "id": "w31",
+   "id": "w37",
    "cat": "移動",
    "ja": "この列車の改札口はどこですか",
    "zh": "请问这趟火车在哪个检票口？",
    "py": "qǐng wèn zhè tàng huǒ chē zài nǎ ge jiǎn piào kǒu?"
   },
   {
-   "id": "w32",
+   "id": "w38",
    "cat": "移動",
    "ja": "パスポートで予約した切符です",
    "zh": "我是用护照买的票，请问从哪里进站？",
    "py": "wǒ shì yòng hù zhào mǎi de piào, qǐng wèn cóng nǎ lǐ jìn zhàn?"
   },
   {
-   "id": "w33",
+   "id": "w39",
    "cat": "移動",
    "ja": "この道は通れますか",
    "zh": "这条路现在可以走吗？",
    "py": "zhè tiáo lù xiàn zài kě yǐ zǒu ma?"
   },
   {
-   "id": "w34",
+   "id": "w40",
+   "cat": "移動",
+   "ja": "私たちの写真を撮ってもらえますか",
+   "zh": "可以帮我们拍张照吗？",
+   "py": "kě yǐ bāng wǒ men pāi zhāng zhào ma?"
+  },
+  {
+   "id": "w41",
    "cat": "移動",
    "ja": "トイレはどこですか",
    "zh": "请问洗手间在哪里？",
    "py": "qǐng wèn xǐ shǒu jiān zài nǎ lǐ?"
   },
   {
-   "id": "w35",
+   "id": "w42",
    "cat": "宿・ラウンジ",
    "ja": "チェックインをお願いします",
    "zh": "你好，我要办理入住。",
    "py": "nǐ hǎo, wǒ yào bàn lǐ rù zhù."
   },
   {
-   "id": "w36",
+   "id": "w43",
    "cat": "宿・ラウンジ",
    "ja": "チェックアウトをお願いします",
    "zh": "你好，我要退房。",
    "py": "nǐ hǎo, wǒ yào tuì fáng."
   },
   {
-   "id": "w37",
+   "id": "w44",
    "cat": "宿・ラウンジ",
    "ja": "荷物を預かってもらえますか",
    "zh": "可以帮我寄存行李吗？",
    "py": "kě yǐ bāng wǒ jì cún xíng lǐ ma?"
   },
   {
-   "id": "w38",
+   "id": "w45",
    "cat": "宿・ラウンジ",
    "ja": "IHGの年間ラウンジパスを使えますか",
    "zh": "我有IHG优悦会的年度行政酒廊使用权，可以在这里使用吗？",
    "py": "wǒ yǒu IHG yōu yuè huì de nián dù xíng zhèng jiǔ láng shǐ yòng quán, kě yǐ zài zhè lǐ shǐ yòng ma?"
   },
   {
-   "id": "w39",
+   "id": "w46",
    "cat": "宿・ラウンジ",
    "ja": "2人とも入れますか",
    "zh": "我们两个人都可以用行政酒廊吗？",
    "py": "wǒ men liǎng gè rén dōu kě yǐ yòng xíng zhèng jiǔ láng ma?"
   },
   {
-   "id": "w40",
+   "id": "w47",
    "cat": "宿・ラウンジ",
    "ja": "ラウンジは何時から何時までですか",
    "zh": "行政酒廊几点开门，几点关门？",
    "py": "xíng zhèng jiǔ láng jǐ diǎn kāi mén, jǐ diǎn guān mén?"
   },
   {
-   "id": "w41",
+   "id": "w48",
    "cat": "宿・ラウンジ",
    "ja": "お酒と軽食の時間は何時ですか",
    "zh": "行政酒廊的欢乐时光是几点到几点？",
    "py": "xíng zhèng jiǔ láng de huān lè shí guāng shì jǐ diǎn dào jǐ diǎn?"
   },
   {
-   "id": "w42",
+   "id": "w49",
    "cat": "宿・ラウンジ",
    "ja": "ラウンジで朝食を食べられますか",
    "zh": "可以在行政酒廊吃早餐吗？",
    "py": "kě yǐ zài xíng zhèng jiǔ láng chī zǎo cān ma?"
   },
   {
-   "id": "w43",
+   "id": "w50",
    "cat": "宿・ラウンジ",
    "ja": "大晦日と元日も営業しますか",
    "zh": "十二月三十一号和一月一号，行政酒廊照常开放吗？",
    "py": "shí èr yuè sān shí yī hào hé yí yuè yī hào, xíng zhèng jiǔ láng zhào cháng kāi fàng ma?"
   },
   {
-   "id": "w44",
+   "id": "w51",
    "cat": "宿・ラウンジ",
    "ja": "タクシーを呼んでください",
    "zh": "请帮我叫一辆出租车。",
    "py": "qǐng bāng wǒ jiào yī liàng chū zū chē."
   },
   {
-   "id": "w45",
+   "id": "w52",
    "cat": "宿・ラウンジ",
    "ja": "部屋の暖房がききません",
    "zh": "房间的暖气不热，可以帮我看一下吗？",
    "py": "fáng jiān de nuǎn qì bù rè, kě yǐ bāng wǒ kàn yī xià ma?"
   },
   {
-   "id": "w46",
+   "id": "w53",
    "cat": "困った",
    "ja": "助けてください",
    "zh": "请帮帮我！",
    "py": "qǐng bāng bāng wǒ!"
   },
   {
-   "id": "w47",
+   "id": "w54",
    "cat": "困った",
    "ja": "英語か日本語を話せる人はいますか",
    "zh": "有会说日语或者英语的人吗？",
    "py": "yǒu huì shuō rì yǔ huò zhě yīng yǔ de rén ma?"
   },
   {
-   "id": "w48",
+   "id": "w55",
    "cat": "困った",
    "ja": "ここに書いてもらえますか",
    "zh": "可以请您写在这里吗？",
    "py": "kě yǐ qǐng nín xiě zài zhè lǐ ma?"
   },
   {
-   "id": "w49",
+   "id": "w56",
    "cat": "困った",
    "ja": "支払いができません。別の方法はありますか",
    "zh": "我付不了款，还有别的付款方式吗？",
    "py": "wǒ fù bù liǎo kuǎn, hái yǒu bié de fù kuǎn fāng shì ma?"
   },
   {
-   "id": "w50",
+   "id": "w57",
    "cat": "困った",
    "ja": "現金で払えますか",
    "zh": "可以付现金吗？",
    "py": "kě yǐ fù xiàn jīn ma?"
   },
   {
-   "id": "w51",
+   "id": "w58",
    "cat": "困った",
    "ja": "財布をなくしました",
    "zh": "我的钱包丢了。",
    "py": "wǒ de qián bāo diū le."
   },
   {
-   "id": "w52",
+   "id": "w59",
    "cat": "困った",
    "ja": "パスポートをなくしました",
    "zh": "我的护照丢了。",
    "py": "wǒ de hù zhào diū le."
   },
   {
-   "id": "w53",
+   "id": "w60",
    "cat": "困った",
    "ja": "具合が悪いです。病院へ行きたいです",
    "zh": "我不舒服，想去医院。",
    "py": "wǒ bù shū fú, xiǎng qù yī yuàn."
   },
   {
-   "id": "w54",
+   "id": "w61",
    "cat": "困った",
    "ja": "救急車を呼んでください",
    "zh": "请帮我叫救护车！",
    "py": "qǐng bāng wǒ jiào jiù hù chē!"
   },
   {
-   "id": "w55",
+   "id": "w62",
    "cat": "困った",
    "ja": "警察を呼んでください",
    "zh": "请帮我报警！",
    "py": "qǐng bāng wǒ bào jǐng!"
   },
   {
-   "id": "w56",
+   "id": "w63",
+   "cat": "困った",
+   "ja": "どこで充電できますか",
+   "zh": "请问哪里可以给手机充电？",
+   "py": "qǐng wèn nǎ lǐ kě yǐ gěi shǒu jī chōng diàn?"
+  },
+  {
+   "id": "w64",
    "cat": "困った",
    "ja": "電話を貸してもらえますか",
    "zh": "可以借我用一下电话吗？",
    "py": "kě yǐ jiè wǒ yòng yī xià diàn huà ma?"
   },
   {
-   "id": "w57",
+   "id": "w65",
    "cat": "困った",
    "ja": "娘とはぐれました",
    "zh": "我和我女儿走散了，请帮帮我。",
@@ -772,7 +1078,7 @@
     ],
     [
      "c-povo",
-     "povoの海外データトッピングを確かめる"
+     "povoの海外データトッピングを確かめる（中国・香港・マカオ用）"
     ],
     [
      "c-tr",
@@ -859,6 +1165,21 @@
    "在上海日本国総領事館",
    "+86-21-5257-4766",
    "土日は休み"
+  ],
+  [
+   "上海和睦家医院（長寧）",
+   "+86-21-2216-3972",
+   "日本語の番号。長寧区平塘路699号。総領事館の案内（2026年2月）"
+  ],
+  [
+   "上海サンテック病院",
+   "+86-21-5330-8008",
+   "つながったら3番で日本語。長寧区虹橋路2281号。総領事館の案内（2026年2月）"
+  ],
+  [
+   "蘇州明基医院 国際医療部",
+   "+86-512-8083-8800",
+   "蘇州での具合の悪いとき。高新区竹園路181号。総領事館の案内（2026年2月）"
   ]
  ]
 }
