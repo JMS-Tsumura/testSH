@@ -47,8 +47,10 @@ const place = id => places().find(p => p.id === id) || D.marks.find(p => p.id ==
 const gonePlaces = () => U.places.filter(x => x.deleted && place(x.id));
 const bookings = () => byId(D.bookings, U.bookings);
 const recs = () => live(R).sort((a, b) => (b.date + b.at).localeCompare(a.date + a.at));
+// 先に渡した予定ファイルの「番地 未確認」は、住所が分かったので出さない
+const fixAura = x => x.place === 'aura' && x.tag === '番地 未確認' ? { ...x, tag: '', note: x.note === '番地を確かめてから行く。同じ富民路に气剧もある' ? '富民路271-2号。同じ271号に气剧もある' : x.note } : x;
 function plan(day) {
-  return byId(D.plan, U.items).map((x, i) => ({ pos: (i + 1) * 1000, ...x, ...U.edits[x.id] }))
+  return byId(D.plan, U.items).map((x, i) => ({ pos: (i + 1) * 1000, ...x, ...U.edits[x.id] })).map(fixAura)
     .filter(x => !x.off && (!day || x.day === day)).sort((a, b) => a.pos - b.pos);
 }
 const edit = (id, o) => { U.edits[id] = { ...U.edits[id], ...o }; return saveU(); };
