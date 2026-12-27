@@ -50,9 +50,13 @@ const recs = () => live(R).sort((a, b) => (b.date + b.at).localeCompare(a.date +
 // 先に渡した予定ファイルの「番地 未確認」は、住所が分かったので出さない
 const fixAura = x => x.place === 'aura' && x.tag === '番地 未確認' ? { ...x, tag: '', note: x.note === '番地を確かめてから行く。同じ富民路に气剧もある' ? '富民路271-2号。同じ271号に气剧もある' : x.note } : x;
 function plan(day) {
-  return byId(D.plan, U.items).map((x, i) => ({ pos: (i + 1) * 1000, ...x, ...U.edits[x.id] })).map(fixAura)
+  const l = byId(D.plan, U.items).map((x, i) => ({ pos: (i + 1) * 1000, ...x, ...U.edits[x.id] })).map(fixAura)
     .filter(x => !x.off && (!day || x.day === day)).sort((a, b) => a.pos - b.pos);
+  // 時刻の順。時刻のない予定は、それより前に置いた予定のあとに残す
+  const at = {}; l.forEach(x => { const m = at[x.day] || ''; x.tk = hasTime(x) ? x.time.padStart(5, '0') : m; if (x.tk > m) at[x.day] = x.tk; });
+  return l.sort((a, b) => a.day.localeCompare(b.day) || a.tk.localeCompare(b.tk));
 }
+const hasTime = x => /^\d\d?:\d\d$/.test(x.time || '');
 const edit = (id, o) => { U.edits[id] = { ...U.edits[id], ...o }; return saveU(); };
 const info = it => { const p = it.place && place(it.place); return { ja: it.title || (p && p.ja) || '', zh: it.zh || (p && p.zh) || '', addr: it.addr || (p && p.addr) || '', p }; };
 
@@ -130,7 +134,7 @@ const VIEW = {
     const ni = next && info(next);
     return `<div class="hero">${win(d, 'big')}<div class="c">${esc(d.city)}${isToday ? '　今日' : left > 0 && d === D.days[0] ? `　あと${left}日` : ''}</div><h1>${md(d.date)}</h1><div class="days">${D.days.map(x => `<button data-a="day" data-v="${x.date}" aria-label="${md(x.date)}"${x === d ? ' aria-current="date"' : ''}>${win(x)}<span>${+x.date.slice(8)}日</span></button>`).join('')}</div></div>${wxLine(d)}
 ${next ? `<section class="next"><div class="row"><span class="tag now">つぎ</span><b>${when}</b></div><div class="t">${next.time ? `<b>${esc(next.time)}</b>` : ''}<h2>${esc(ni.ja)}</h2></div>${next.note ? `<p class="sub">${esc(next.note)}</p>` : ''}${ni.addr || ni.zh ? `<div class="two"><button class="btn go" data-a="go" data-v="${next.id}">ここへ行く</button><button class="btn" data-a="addr" data-v="${next.id}">住所を見せる</button></div>` : ''}</section>` : `<section class="next"><h2>${l.length ? 'この日の予定はすべて済みました' : 'この日の予定はまだありません'}</h2><p>${l.length ? 'おつかれさまでした。' : '下の「＋」か、「行き先」のカードから足せます。'}</p></section>`}
-${l.length ? `<div class="pad"><h2>この日の順番</h2></div><ol>${l.map((x, i) => `<li><button class="item${x.done ? ' done' : ''}" data-a="item" data-v="${x.id}"><span class="n">${x.done ? '✓' : i + 1}</span><span>${esc(x.time || '')}</span><strong>${esc(info(x).ja)}</strong>${x.done ? '<span class="sub">済み</span>' : x === next ? '<span class="tag now">つぎ</span>' : x.tag ? `<span class="tag un">${esc(x.tag)}</span>` : '<span></span>'}</button></li>`).join('')}</ol>` : ''}
+${l.length ? `<div class="pad row" style="justify-content:space-between"><h2>この日の順番</h2>${l.some(itemAt) ? '<button class="btn small go2" data-a="dmap">この日の地図</button>' : ''}</div><ol>${l.map((x, i) => `<li>${legLine(l, i)}<button class="item${x.done ? ' done' : ''}" data-a="item" data-v="${x.id}"><span class="n">${x.done ? '✓' : i + 1}</span><span>${esc(x.time || '')}</span><strong>${esc(info(x).ja)}</strong>${x.done ? '<span class="sub">済み</span>' : x === next ? '<span class="tag now">つぎ</span>' : x.tag ? `<span class="tag un">${esc(x.tag)}</span>` : '<span></span>'}</button></li>`).join('')}</ol>` : ''}
 ${d.rain ? `<div class="pad"><h2>雨の日、疲れた日は</h2><p>${esc(d.rain)}</p><button class="btn small" data-a="rainy" style="margin-top:10px">屋内の行き先を見る</button></div>` : ''}`;
   },
   places() {
@@ -304,7 +308,64 @@ function mapDraw() {
   const len = [100, 200, 500, 1000, 2000, 5000, 10000, 20000].find(m => m * ppm > 50) || 20000, sx = 12, sy = h - 26;
   g.lineWidth = 2; g.strokeStyle = '#10231f'; g.beginPath(); g.moveTo(sx, sy - 5); g.lineTo(sx, sy); g.lineTo(sx + len * ppm, sy); g.lineTo(sx + len * ppm, sy - 5); g.stroke(); text(len < 1000 ? len + 'm' : len / 1000 + 'km', sx + 4, sy - 6, '#10231f', '700 12px ' + F, true);
 }
-addEventListener('resize', () => mapDraw());
+addEventListener('resize', () => { mapDraw(); dmapDraw(); });
+
+/* ---------- 日ごとの移動と地図 ---------- */
+const okLatLng = a => Array.isArray(a) && a.length === 2 && a.every(Number.isFinite);
+const hotel = () => marks().find(p => p.mark === 'hotel');
+function itemAt(x) {
+  const o = info(x), q = o.p && posOf(o.p); if (q) return q.at; if (okLatLng(x.at)) return x.at;
+  const m = (o.addr || o.zh) && marks().find(p => (o.addr && p.addr === o.addr) || (o.zh && p.zh === o.zh)); return m && posOf(m) ? posOf(m).at : null;
+}
+// 移動のめやす。予定に書いてあればそれを、なければまっすぐの距離から出す
+function legOf(a, b) {
+  const m = meters(a, b), km = m / 1000, five = n => Math.max(5, Math.round(n / 5) * 5); if (m < 60 || m > 4e4) return '';
+  if (m < 700) return `歩く 約${five(m * 1.35 / 75)}分`;
+  if (m < 4000) return `DiDi 約${five(km * 1.4 / 18 * 60 + 5)}分（まっすぐ${km.toFixed(1)}km）`;
+  const st = p => D.map.st.map(s => [meters(p, s.at), s.n]).sort((x, y) => x[0] - y[0])[0], s = st(a), t = st(b);
+  return s[0] < 1500 && t[0] < 1500 && s[1] !== t[1] ? `地下鉄 ${s[1]}駅から${t[1]}駅へ` : `DiDi 約${five(km * 1.4 / 25 * 60 + 5)}分（まっすぐ${km.toFixed(1)}km）`;
+}
+function leg(l, i) {
+  const x = l[i], b = itemAt(x); let k = i - 1; while (k >= 0 && !itemAt(l[k])) k--;
+  const h = hotel(), a = k >= 0 ? itemAt(l[k]) : x.day !== D.days[0].date && h && posOf(h) ? posOf(h).at : null, from = k >= 0 ? l[k].id : 'yado';
+  if (typeof x.go === 'string' && x.go && (!x.gof || x.gof === from)) return x.go;
+  if (!a || !b) return ''; const t = legOf(a, b); return t && (k < 0 ? '宿から　' : '') + t;
+}
+const legLine = (l, i) => { const t = leg(l, i); return t ? `<p class="leg">${esc(t)}</p>` : ''; };
+let DM = null;
+function dmap() {
+  const d = dayOf(S.day), l = plan(d.date); DM = l;
+  sheet(`${md(d.date)}の地図`, `<canvas id="dmap" role="img" aria-label="この日の順番の地図"></canvas><p class="sub">線は順番を示すもので、実際の道ではありません。地図の端の印は、その向きの離れた場所です。</p><ol class="dl">${l.map((x, i) => `<li>${legLine(l, i)}<div class="dli"><span class="n">${i + 1}</span><span>${esc(x.time || '')}</span><b>${esc(info(x).ja)}</b></div></li>`).join('')}</ol><p class="sub">移動の時間は、めやすです。© OpenStreetMap contributors</p>`, '', 'dmap');
+  dmapDraw();
+}
+function dmapDraw() {
+  const c = $('#dmap'); if (!c || !DM) return; const w = c.clientWidth, h = c.clientHeight, r = Math.min(3, devicePixelRatio || 1), g = c.getContext('2d'), d = dayOf(S.day);
+  c.width = Math.round(w * r); c.height = Math.round(h * r); g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#f4f6f1'; g.fillRect(0, 0, w, h);
+  // 同じ場所の予定は1つの印にまとめる
+  const pins = [], ord = []; DM.forEach((x, i) => { const at = itemAt(x); if (!at) return; let p = pins.find(p => meters(p.at, at) < 60); if (!p) pins.push(p = { at, no: [], name: (marks().find(m => posOf(m) && meters(posOf(m).at, at) < 150)?.ja || info(x).ja).replace(/（.*?）/g, '') }); p.no.push(i + 1); if (ord[ord.length - 1] !== p) ord.push(p); });
+  if (!pins.length) return;
+  // 離れた場所は外して、まとまっている所を大きく出す
+  const span = l => Math.max(...l.map(a => Math.max(...l.map(b => meters(a.at, b.at))))); let core = pins.slice();
+  while (core.length > 2) { const m = core.map(p => [core.filter(q => q !== p), p]).map(([l, p]) => [span(l), l]).sort((a, b) => a[0] - b[0])[0], m2 = core.length > 3 ? core.flatMap((p, i) => core.slice(i + 1).map(q => core.filter(z => z !== p && z !== q))).map(l => [span(l), l]).sort((a, b) => a[0] - b[0])[0] : null; if (m[0] * 2 < span(core)) core = m[1]; else if (m2 && m2[0] * 3 < span(core)) core = m2[1]; else break; }
+  const xs = core.map(p => mx(p.at[1])), ys = core.map(p => my(p.at[0])), a = Math.min(...xs), b = Math.max(...xs), t = Math.min(...ys), u = Math.max(...ys), k = Math.min((w - 130) / Math.max(b - a, 3e-5), (h - 120) / Math.max(u - t, 3e-5));
+  const X = lo => (mx(lo) - (a + b) / 2) * k + w / 2, Y = la => (my(la) - (t + u) / 2) * k + h / 2, ppm = k / 40075016 / Math.cos(31.25 * Math.PI / 180), F = '"Hiragino Sans","Noto Sans JP","PingFang SC",sans-serif';
+  const line = l => { g.beginPath(); for (let i = 0; i < l.length; i += 2) g[i ? 'lineTo' : 'moveTo'](X(l[i + 1]), Y(l[i])); g.stroke(); };
+  g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#b9dcea'; for (const v of D.map.water) { g.lineWidth = Math.max(2, v.w * ppm); v.l.forEach(line); }
+  for (const pass of [0, 1]) for (const v of D.map.roads) { g.strokeStyle = pass ? '#ffffff' : '#c9d2cc'; g.lineWidth = Math.max(pass ? 1 : 2, Math.min(9, 14 * ppm) + (pass ? 0 : 2)); v.l.forEach(line); }
+  const R = 15, lim = (v, z) => Math.min(z - 24, Math.max(24, v));
+  for (const p of pins) { p.rx = X(p.at[1]); p.ry = Y(p.at[0]); p.x = lim(p.rx, w); p.y = lim(p.ry, h); p.out = Math.hypot(p.x - p.rx, p.y - p.ry) > 4; }
+  for (let n = 0; n < 60; n++) for (const p of pins) for (const q of pins) { if (p === q) continue; let dx = q.x - p.x, dy = q.y - p.y, e = Math.hypot(dx, dy); if (e >= 2 * R + 6) continue; if (!e) { dx = 1; e = 1; } const s = (2 * R + 6 - e) / 2; p.x = lim(p.x - dx / e * s, w); p.y = lim(p.y - dy / e * s, h); q.x = lim(q.x + dx / e * s, w); q.y = lim(q.y + dy / e * s, h); }
+  const box = pins.map(p => [p.x - R - 3, p.y - R - 3, 2 * R + 6, 2 * R + 6]), free = (x, y, a, b) => !(x < 3 || y < 3 || x + a > w - 3 || y + b > h - 3 || box.some(q => x < q[0] + q[2] && x + a > q[0] && y < q[1] + q[3] && y + b > q[1]));
+  const text = (s, x, y, col, font) => { g.font = font; g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.95)'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
+  for (let i = 1; i < ord.length; i++) { const p = ord[i - 1], q = ord[i], z = Math.atan2(q.y - p.y, q.x - p.x), ex = (p.x + q.x) / 2, ey = (p.y + q.y) / 2; g.setLineDash([7, 6]); g.lineWidth = 3; g.strokeStyle = '#1c4fa0'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); g.setLineDash([]); g.fillStyle = '#1c4fa0'; g.beginPath(); g.moveTo(ex + Math.cos(z) * 8, ey + Math.sin(z) * 8); g.lineTo(ex + Math.cos(z + 2.5) * 8, ey + Math.sin(z + 2.5) * 8); g.lineTo(ex + Math.cos(z - 2.5) * 8, ey + Math.sin(z - 2.5) * 8); g.fill(); }
+  g.textBaseline = 'middle';
+  for (const p of pins) { g.font = '700 13px ' + F; const s = p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name, m = g.measureText(s).width, at = [[p.x - m / 2, p.y + R + 11], [p.x - m / 2, p.y - R - 11], [p.x + R + 6, p.y], [p.x - R - 6 - m, p.y], [Math.max(4, Math.min(w - m - 4, p.x - m / 2)), p.y + R + 11], [Math.max(4, Math.min(w - m - 4, p.x - m / 2)), p.y - R - 11]].find(q => free(q[0], q[1] - 8, m, 16)); if (at) { box.push([at[0], at[1] - 8, m, 16]); text(s, at[0], at[1], '#10231f', '700 13px ' + F); } }
+  for (const s of D.map.st) { const x = X(s.at[1]), y = Y(s.at[0]); if (x < 0 || y < 0 || x > w || y > h) continue; g.fillStyle = '#6b5b95'; if (free(x - 4, y - 4, 8, 8)) g.fillRect(x - 3, y - 3, 6, 6); const n = s.n + '駅'; g.font = '500 11px ' + F; const m = g.measureText(n).width; if (free(x + 6, y - 7, m, 14)) { box.push([x + 6, y - 7, m, 14]); text(n, x + 6, y, '#5a4a86', '500 11px ' + F); } }
+  for (const p of pins) {
+    if (p.out) { const z = Math.atan2(p.ry - p.y, p.rx - p.x); g.fillStyle = d.color; g.beginPath(); g.moveTo(p.x + Math.cos(z) * (R + 8), p.y + Math.sin(z) * (R + 8)); g.lineTo(p.x + Math.cos(z + .6) * R, p.y + Math.sin(z + .6) * R); g.lineTo(p.x + Math.cos(z - .6) * R, p.y + Math.sin(z - .6) * R); g.fill(); }
+    g.beginPath(); g.arc(p.x, p.y, R, 0, 7); g.fillStyle = d.color; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke(); const s = p.no.join('・'); g.font = `700 ${s.length > 3 ? 10 : s.length > 1 ? 12 : 16}px ${F}`; g.fillStyle = d.ink; g.textAlign = 'center'; g.fillText(s, p.x, p.y + .5); g.textAlign = 'left';
+  }
+}
 
 /* ---------- 天気と為替。電波があるときだけ取り、最後に取れた値を残す ---------- */
 const CITY = { 上海: [31.23, 121.47], 蘇州: [31.3, 120.62] };
@@ -389,7 +450,7 @@ function openItem(id) {
   const x = plan().find(i => i.id === id); if (!x) return close();
   const n = info(x);
   sheet(n.ja, `<p>${md(x.day)}　${esc(x.time || '時刻なし')}</p>${x.note ? `<p>${esc(x.note)}</p>` : ''}${n.zh || n.addr ? `<p lang="zh-Hans" style="font-size:19px;margin-top:8px">${esc(n.zh)}<br>${esc(n.addr)}</p><div class="stack"><button class="btn" data-a="addr" data-v="${id}">住所を見せる</button></div>${goBtns(n)}` : ''}${n.p ? `<div class="stack"><button class="btn" data-a="place" data-v="${n.p.id}">行き先のカードを見る</button></div>` : ''}
-<div class="sec" style="padding-inline:0"><h2>予定を変える</h2></div><div class="two"><button class="btn" data-a="up" data-v="${id}">上へ</button><button class="btn" data-a="down" data-v="${id}">下へ</button></div>${pick('iday', '日', dayOpts(), x.day)}${field('itime', '時刻', /^\d\d?:\d\d$/.test(x.time || '') ? x.time.padStart(5, '0') : '', 'type="time"')}<div class="stack"><button class="btn" data-a="itemsave" data-v="${id}">日と時刻を変える</button><button class="btn" data-a="itemdel" data-v="${id}">予定から外す</button></div>`,
+<div class="sec" style="padding-inline:0"><h2>予定を変える</h2></div>${hasTime(x) ? '<p class="sub">時刻の順に並びます。順番を変えるときは、時刻を変えてください。</p>' : `<div class="two"><button class="btn" data-a="up" data-v="${id}">上へ</button><button class="btn" data-a="down" data-v="${id}">下へ</button></div>`}${pick('iday', '日', dayOpts(), x.day)}${field('itime', '時刻', /^\d\d?:\d\d$/.test(x.time || '') ? x.time.padStart(5, '0') : '', 'type="time"')}<div class="stack"><button class="btn" data-a="itemsave" data-v="${id}">日と時刻を変える</button><button class="btn" data-a="itemdel" data-v="${id}">予定から外す</button></div>`,
     `<button class="btn save" data-a="done" data-v="${id}">${x.done ? '済みを取り消す' : '済みにする'}</button>`);
 }
 function openPlace(id) {
@@ -478,6 +539,12 @@ async function receive(file) {
     const good = (l, ks) => arr(l).filter(x => isStr(x, ks));
     const merge = (cur, add) => { const m = new Map(cur.map(x => [x.id, x])); add.forEach(x => m.set(x.id, x)); return [...m.values()]; };
     U.items = merge(U.items, good(j.items, ['title', 'zh', 'addr', 'time', 'note', 'place', 'tag', 'pos']).filter(x => dayOf(x.day)));
+    // 組み直した工程: 書いてある日の、カードから足した予定を外し、時刻と順番を新しいものにそろえる。名前を書いて足した予定は残す
+    if (Array.isArray(j.redo)) {
+      const ids = new Set(arr(j.items).map(x => x.id));
+      for (const x of U.items) if (!ids.has(x.id) && x.place && j.redo.includes((U.edits[x.id] || {}).day || x.day)) U.edits[x.id] = { ...U.edits[x.id], off: true };
+      for (const k of ids) if (U.edits[k]) { const { day, time, pos, off, ...rest } = U.edits[k]; U.edits[k] = rest; }
+    }
     const okAt = a => Array.isArray(a) && a.length === 2 && a.every(Number.isFinite) && Math.abs(a[0]) <= 85 && Math.abs(a[1]) <= 180;
     arr(j.places).forEach(p => { if (!okAt(p.at)) delete p.at; });
     U.places = merge(U.places, good(j.places, ['ja', 'zh', 'addr', 'city', 'type', 'near', 'station', 'hours', 'booking', 'note']));
@@ -506,7 +573,8 @@ if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschang
 
 /* ---------- 操作 ---------- */
 async function move(id, dir) {
-  const x = plan().find(i => i.id === id), l = plan(x.day), i = l.findIndex(y => y.id === id), j = i + dir;
+  const x = plan().find(i => i.id === id); if (hasTime(x)) return toast('時刻の順に並びます。順番は時刻で変えてください。');
+  const l = plan(x.day), i = l.findIndex(y => y.id === id), j = i + dir;
   if (j < 0 || j >= l.length) return toast(dir < 0 ? 'いちばん上です。' : 'いちばん下です。');
   [l[i], l[j]] = [l[j], l[i]];
   l.forEach((y, k) => U.edits[y.id] = { ...U.edits[y.id], pos: (k + 1) * 1000 });
@@ -531,7 +599,7 @@ const A = {
   big: v => { const w = D.phrases.find(p => p.id === v); full([w.zh], w.ja); },
   unfull: () => { $('#full').hidden = true; if (lock) { lock.release().catch(() => {}); lock = null; } },
   say: v => { const u = new SpeechSynthesisUtterance(D.phrases.find(p => p.id === v).zh); u.lang = 'zh-CN'; u.voice = voice(); u.rate = .85; speechSynthesis.cancel(); speechSynthesis.speak(u); },
-  up: v => move(v, -1), down: v => move(v, 1),
+  dmap, up: v => move(v, -1), down: v => move(v, 1),
   done: async v => { const x = plan().find(i => i.id === v); await edit(v, { done: !x.done }); close(); render(true); },
   itemsave: async v => { const x = plan().find(i => i.id === v), day = val('iday'); await edit(v, { day, time: val('itime') || x.time || '', ...(day !== x.day ? { pos: last(day) } : {}) }); close(); render(true); toast(`${md(day)}に入れました。`); },
   itemdel: async v => { await edit(v, { off: true }); close(); render(true); toast('予定から外しました。', () => edit(v, { off: false })); },
