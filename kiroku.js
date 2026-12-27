@@ -69,7 +69,7 @@ function qtop() {
   const l = e.querySelector('.cands'); if (l) l.scrollLeft = left; const k = e.querySelector('.qk'); if (k) k.scrollLeft = lk;
   $('.qgo').disabled = !t; S.cv = c.v;
 }
-const qgrow = () => { const t = $('#qt'); if (t) { t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight + 4) + 'px'; } };
+const qgrow = () => { const t = $('#qt'); if (t) { t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight + 2) + 'px'; } };
 const qkeep = () => { try { S.q ? localStorage.setItem('tabimado-q', S.q) : localStorage.removeItem('tabimado-q'); } catch (e) {} };
 const qclear = () => { S.q = ''; S.qk = null; qkeep(); if ($('#qt')) $('#qt').value = ''; qgrow(); };
 async function post(o, text) {
@@ -226,7 +226,7 @@ function flow(l) {
 }
 function dayHead(day, l) {
   const d = dayOf(day), n = l.reduce((a, r) => a + r.photos.length, 0), m = l.reduce((a, r) => a + (+r.amount || 0), 0), s = new Set(l.map(spotKey).filter(Boolean)).size;
-  return `<header class="sday"${d ? ` style="--c:${d.color};--ci:${d.ink}"` : ''}>${d ? win(d) : ''}<div><b>${md(day)}</b><span>${[d && d.city, s && `${s}か所`, n && `写真${n}枚`, m && `${cny(m)}（約${yen(m)}）`].filter(Boolean).map(esc).join('　')}</span></div></header>`;
+  return `<header class="sday"><div><b>${md(day)}</b><span>${[d && d.city, s && `${s}か所`, n && `写真${n}枚`, m && `${cny(m)}（約${yen(m)}）`].filter(Boolean).map(esc).join('　')}</span></div></header>`;
 }
 function story(l) {
   l = line(l); let out = '', day = '', i = 0; const seen = new Set(); pvl = [];
@@ -278,7 +278,7 @@ Object.assign(A, {
   lpaste: async () => { try { const t = await navigator.clipboard.readText(); if (!t.trim()) return toast('コピーしたものがありません。'); if (!$('#lt')) return; $('#lt').value = t; for (const i of ['ln', 'la']) $('#' + i).value = ''; lread(); } catch (e) { $('#lt')?.focus(); toast('下の欄を長押しして貼ってください。'); } },
   fp: v => { $('#fpid').value = v[0] === '=' ? '' : v; $('#fplace').value = v[0] === '=' ? v.slice(1) : ''; readForm(); document.querySelectorAll('#sheet .cand').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'qt' && !viewer() && !S.re && MAPURL.test(e.target.value)) { const t = e.target.value; qclear(); qtop(); e.target.blur(); S.wids = []; return lopen(t); } if (e.target.id === 'qt') { S.q = e.target.value; if (!MONEY.test(S.q)) S.qk = null; qkeep(); qgrow(); qtop(); } if (e.target.id === 'wq') wfind(); if (e.target.id === 'lt') { clearTimeout(lread.t); lread.t = setTimeout(() => $('#lt') && lread(), 300); } if (e.target.id === 'ct') { e.target.style.height = 'auto'; e.target.style.height = Math.min(132, e.target.scrollHeight + 4) + 'px'; } });
+document.addEventListener('input', e => { if (e.target.id === 'qt' && !viewer() && !S.re && MAPURL.test(e.target.value)) { const t = e.target.value; qclear(); qtop(); e.target.blur(); S.wids = []; return lopen(t); } if (e.target.id === 'qt') { S.q = e.target.value; if (!MONEY.test(S.q)) S.qk = null; qkeep(); qgrow(); qtop(); } if (e.target.id === 'wq') wfind(); if (e.target.id === 'lt') { clearTimeout(lread.t); lread.t = setTimeout(() => $('#lt') && lread(), 300); } if (e.target.id === 'ct') { e.target.style.height = 'auto'; e.target.style.height = Math.min(132, e.target.scrollHeight + 2) + 'px'; } });
 // 下のボタンを押してもキーボードを閉じない
 document.addEventListener('mousedown', e => { if (e.target.closest('.qb') && e.target.id !== 'qt') e.preventDefault(); });
 // 書いている間は下の並びをかくし、キーボードの上にぴったり収める
