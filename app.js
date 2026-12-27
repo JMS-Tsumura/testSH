@@ -99,12 +99,17 @@ const TABS = [['today', '今日'], ['places', '行き先'], ['words', 'ことば
 const chips = (act, list, cur) => `<div class="chips">${list.map(([v, l]) => `<button class="chip" data-a="${act}" data-v="${esc(v)}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
 const dayOf = s => D.days.find(d => d.date === s);
 
+// 横に並ぶボタンは、押して描き直しても横の位置を保つ。はじめて出すときは、選んでいるものが見える所まで寄せる
+const SX = {};
+const rowKey = e => e.querySelector('[data-a]')?.dataset.a;
+const keepX = root => root.querySelectorAll('.chips').forEach(e => { SX[rowKey(e)] = e.scrollLeft; });
+const backX = root => root.querySelectorAll('.chips').forEach(e => { const k = rowKey(e), on = e.querySelector('[aria-pressed=true]'); if (k in SX) e.scrollLeft = SX[k]; else if (on && on.offsetLeft + on.offsetWidth > e.clientWidth) e.scrollLeft = on.offsetLeft - 60; });
 function render(keep) {
   const m = $('#main'), y = m.scrollTop, low = keep && S.tab === 'record' && m.scrollHeight - m.clientHeight - y < 60 && y > 0;
   const d = dayOf(S.day) || D.days[0], st = document.documentElement.style;
   st.setProperty('--day', d.color); st.setProperty('--dayink', d.ink); st.setProperty('--tint', d.tint);
   $('#bar').innerHTML = `${S.update ? '<div class="up"><b>新しい版があります</b><button class="btn small" data-a="update">入れ替える</button></div>' : ''}${standalone || viewer() ? '' : '<div class="warn"><span><b>記録はホーム画面のアプリで入れてください。</b>共有ボタンから「ホーム画面に追加」を選び、そのアイコンから開きます。ここで入れた記録は、そちらに移りません。</span></div>'}<div class="top"></div>`;
-  m.innerHTML = VIEW[S.tab](d);
+  keepX(m); m.innerHTML = VIEW[S.tab](d); backX(m);
   // 書きかけの欄は作り直さない。音声入力の途中でも切れない
   const qw = 'record' + viewer(); if (S.tab === 'record' && $('#qt') && S.qw === qw) qtop(); else { $('#foot').innerHTML = (FOOT[S.tab] || (() => ''))(d); if (S.tab === 'record') { S.qw = qw; qtop(); qgrow(); } }
   $('#nav').innerHTML = TABS.map(([k, l]) => `<button data-a="tab" data-v="${k}"${k === S.tab ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('');
@@ -360,9 +365,9 @@ function full(zh, sub) {
 }
 let sheetName = '';
 function sheet(title, body, act = '', name = '') {
-  sheetName = name;
+  sheetName = name; keepX($('#sheet'));
   $('#sheet').innerHTML = `<header><h2>${esc(title)}</h2><button class="x" data-a="close">閉じる</button></header><div class="body">${body}</div>${act ? `<div class="act">${act}</div>` : ''}`;
-  $('#sheet').hidden = false; $('#sheet .x').focus({ preventScroll: true }); fillPhotos();
+  $('#sheet').hidden = false; backX($('#sheet')); $('#sheet .x').focus({ preventScroll: true }); fillPhotos();
 }
 const close = () => { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; sheetName = ''; };
 let tt;
@@ -580,7 +585,7 @@ const A = {
   share, update: () => { S.updating = true; S.reg.waiting?.postMessage('update'); }
 };
 // 見るだけの人には、書く操作を出さない。本当の守りは Supabase の側にある
-const WRITE = ['recnew', 'kind', 'arrive', 'where', 'wset', 'wname', 'qpid', 'roll', 'rolled', 'up', 'down', 'done', 'itemsave', 'itemdel', 'itemnew', 'itemadd', 'padd', 'placenew', 'placeedit', 'placeadd', 'placedel', 'placeback', 'placegone', 'tidy', 'pmemo', 'pmemosave', 'here', 'bkedit', 'bksave', 'bknew', 'bkadd', 'bkdel', 'exp2'];
+const WRITE = ['recnew', 'kind', 'arrive', 'where', 'wset', 'wname', 'lopen', 'lpaste', 'lset', 'ladd', 'qpid', 'roll', 'rolled', 'up', 'down', 'done', 'itemsave', 'itemdel', 'itemnew', 'itemadd', 'padd', 'placenew', 'placeedit', 'placeadd', 'placedel', 'placeback', 'placegone', 'tidy', 'pmemo', 'pmemosave', 'here', 'bkedit', 'bksave', 'bknew', 'bkadd', 'bkdel', 'exp2'];
 document.head.insertAdjacentHTML('beforeend', `<style>${WRITE.map(a => `.viewer [data-a="${a}"]`).join()},.viewer .ed,.viewer label:has(#imp),.viewer #sheet .f:not(:has(#lwho,#lpass,#rjpy,#eday,#fmemo,#fdate,#fhm)){display:none!important}</style>`);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && viewer() && WRITE.includes(b.dataset.a)) return; if (b) Promise.resolve(A[b.dataset.a](b.dataset.v, b)).catch(fail); });
 document.addEventListener('input', e => { if (e.target.id === 'cc') { const n = num(e.target.value); $('#cj').value = n === '' ? '' : Math.round(n * rate()); } if (e.target.id === 'cj') { const n = num(e.target.value); $('#cc').value = n === '' ? '' : Math.round(n / rate() * 100) / 100; } if (e.target.id === 'famount') { const n = num(e.target.value); $('#fyen').textContent = n ? '約' + yen(n) : ''; } if (sheetName === 'form' && e.target.id !== 'fphoto') readForm(); });

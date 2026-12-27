@@ -81,10 +81,11 @@ function clean(kind, id, d) {
   if (kind === 'rec') {
     if (d.id !== id || !/^\d{4}-\d\d-\d\d$/.test(d.date) || !Array.isArray(d.photos) || !isStr(d, ['title', 'place', 'memo', 'kind', 'cat', 'who', 'hm', 'pid', 'updated', 're', 'ph'])) return null;
     if (d.near && !(Array.isArray(d.near) && d.near.every(x => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])))) delete d.near;
+    if (d.lk && !(typeof d.lk === 'object' && isStr(d.lk, ['url', 'zh', 'addr']) && (!d.lk.at || (Array.isArray(d.lk.at) && d.lk.at.length === 2 && d.lk.at.every(Number.isFinite))))) delete d.lk;
     d.photos = d.photos.filter(p => PID.test(p)); if (d.pt && !(typeof d.pt === 'object' && Object.values(d.pt).every(x => typeof x === 'string'))) delete d.pt; d.at = String(d.at || ''); d.amount = num(d.amount ?? ''); return d;
   }
   if (kind === 'item') return d.id === id && dayOf(d.day) && isStr(d, ['title', 'zh', 'addr', 'time', 'note', 'place', 'tag', 'pos']) ? d : null;
-  if (kind === 'place') { if (d.id !== id || !isStr(d, ['ja', 'zh', 'addr', 'city', 'type', 'near', 'station', 'hours', 'booking', 'note'])) return null; if (d.at && !(Array.isArray(d.at) && d.at.length === 2 && d.at.every(Number.isFinite))) delete d.at; return d; }
+  if (kind === 'place') { if (d.id !== id || !isStr(d, ['ja', 'zh', 'addr', 'city', 'type', 'near', 'station', 'hours', 'booking', 'note', 'map'])) return null; if (d.at && !(Array.isArray(d.at) && d.at.length === 2 && d.at.every(Number.isFinite))) delete d.at; return d; }
   if (kind === 'edit') return isStr(d, ['day', 'time', 'pos']) ? d : null;
   return kind === 'day' && dayOf(id) && isStr(d, ['city', 'rain']) ? d : null;
 }

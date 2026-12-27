@@ -11,10 +11,13 @@ function clock(d = new Date()) {
 const mins = hm => /^\d\d?:\d\d/.test(hm || '') ? hm.split(':')[0] * 60 + +hm.split(':')[1] : null;
 
 /* ---------- 訪問地の候補: 近い場所、直前の記録、その時刻の前後の予定 ---------- */
-const nearby = at => at ? nearest(at).filter(x => x[0] <= 2000).slice(0, 6).map(([m, p]) => [p.id, Math.round(m)]) : [];
+const nearby = at => at ? [...nearest(at).map(([m, p]) => [p.id, Math.round(m)]), ...Object.entries(links()).filter(([, k]) => k.at).map(([n, k]) => ['=' + n, Math.round(meters(at, k.at))])].filter(x => x[1] <= 2000).sort((a, b) => a[1] - b[1]).slice(0, 6) : [];
 const spotKey = r => r.pid && place(r.pid) ? r.pid : r.place ? '=' + r.place : '';
 const keyName = v => { if (v[0] === '=') return v.slice(1); const p = v && place(v); return p ? (places().filter(q => short(q.ja) === short(p.ja)).length > 1 ? p.ja : short(p.ja)) : ''; };
-const setKey = (r, v) => Object.assign(r, v[0] === '=' ? { pid: '', place: v.slice(1) } : { pid: v, place: '' });
+const setKey = (r, v) => { delete r.lk; Object.assign(r, v[0] === '=' ? { pid: '', place: v.slice(1) } : { pid: v, place: '' }); const k = r.place && links()[r.place]; if (k) r.lk = k; return r; };
+// 地図のリンクから入れた、行き先にない場所。名前 → { url, zh, addr, city, at }
+let LK = {}; try { LK = JSON.parse(localStorage.getItem('tabimado-lk')) || {}; } catch (e) {}
+const links = () => { const o = { ...LK }; for (const r of R) if (!r.deleted && r.lk && r.place && !place(r.pid)) o[r.place] = r.lk; for (const n in o) if (places().some(p => p.ja === n)) delete o[n]; return o; };
 const fresh = () => S.me && Date.now() - S.me.t < 6e5;
 function cands(date, hm, near, skip) {
   const o = new Map(), now = mins(hm) ?? 720;
@@ -56,17 +59,17 @@ function qread() { const x = reading(S.q || ''); if (x.amount !== '' && S.qk) { 
 const myId = () => uid(viewer() ? 'w_' : 'r');
 const canEdit = r => !viewer() || (r.id.startsWith('w_') && r.who === AU.who);
 const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const qfoot = () => `<div class="qb"><div id="qtop"></div><div class="qi"><label class="qx" aria-label="撮った写真を選ぶ">${icon('<rect class="f" x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="M4 17l5-4 3.500 2.500L16 11l4.500 4.500"/>')}<span>写真</span><input type="file" id="fpick" accept="image/*" multiple></label><label class="qx ed" aria-label="いま撮る">${icon(ICON.record)}<span>撮る</span><input type="file" id="fshoot" accept="image/*" capture="environment"></label><textarea id="qt" rows="1" aria-label="ひとこと" placeholder="${viewer() ? 'ふたりにひとこと' : 'ひとこと'}">${esc(S.q || '')}</textarea><button class="qgo" data-a="qsend">残す</button></div></div>`;
+const qfoot = () => `<div class="qb"><div id="qtop"></div><div class="qi"><label class="qx" aria-label="撮った写真を選ぶ">${icon('<rect class="f" x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="M4 17l5-4 3.500 2.500L16 11l4.500 4.500"/>')}<input type="file" id="fpick" accept="image/*" multiple></label><label class="qx ed" aria-label="いま撮る">${icon(ICON.record)}<input type="file" id="fshoot" accept="image/*" capture="environment"></label><textarea id="qt" rows="1" aria-label="ひとこと" placeholder="${viewer() ? 'ふたりにひとこと' : 'ひとこと'}">${esc(S.q || '')}</textarea><button class="qgo" data-a="qsend">残す</button></div></div>`;
 function qtop() {
   const e = $('#qtop'); if (!e) return; const c = cur(), t = (S.q || '').trim(), x = qread(), re = S.re && R.find(r => r.id === S.re && !r.deleted); if (S.re && !re) S.re = null;
-  const left = e.querySelector('.cands')?.scrollLeft || 0;
+  const left = S.cv === c.v && e.querySelector('.cands')?.scrollLeft || 0, lk = e.querySelector('.qk')?.scrollLeft || 0;
   e.innerHTML = (re ? `<div class="qre"><span><b>${esc(hmOf(re))}　${esc(spotName(re) || '移動中など')}</b> にひとこと差し込む</span><button data-a="qre" data-v="">やめる</button></div>`
-    : viewer() ? '' : `<div class="cands"><button class="cand arr" data-a="arrive"${c.v ? '' : ' disabled'}><b>着いた</b><small>1回押すだけ</small></button>${c.l.map(o => cbtn(o, 'qpid', o.v === c.v)).join('')}<button class="cand" data-a="where" data-v=""><b>ほかの場所</b><small>探して選ぶ</small></button></div>`)
+    : viewer() ? '' : `<div class="cands"><button class="cand arr" data-a="arrive"${c.v ? '' : ' disabled'}><b>着いた</b></button>${c.l.map(o => cbtn(o, 'qpid', o.v === c.v)).join('')}<button class="cand" data-a="where" data-v=""><b>ほかの場所</b></button></div>`)
     + (MONEY.test(t) && !viewer() ? `<div class="qk">${QK.map(([k, n], i) => `<button data-a="qk" data-v="${i}" aria-pressed="${n ? x.amount !== '' && x.cat === n : x.amount === ''}">${n || '金額にしない'}</button>`).join('')}${x.amount !== '' ? `<b>${cny(x.amount)}<small>約${yen(x.amount)}</small></b>` : ''}</div>` : '');
-  const l = e.querySelector('.cands'); if (l) l.scrollLeft = left;
-  $('.qgo').disabled = !t;
+  const l = e.querySelector('.cands'); if (l) l.scrollLeft = left; const k = e.querySelector('.qk'); if (k) k.scrollLeft = lk;
+  $('.qgo').disabled = !t; S.cv = c.v;
 }
-const qgrow = () => { const t = $('#qt'); if (t) { t.style.height = 'auto'; t.style.height = Math.min(132, t.scrollHeight + 4) + 'px'; } };
+const qgrow = () => { const t = $('#qt'); if (t) { t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight + 4) + 'px'; } };
 const qkeep = () => { try { S.q ? localStorage.setItem('tabimado-q', S.q) : localStorage.removeItem('tabimado-q'); } catch (e) {} };
 const qclear = () => { S.q = ''; S.qk = null; qkeep(); if ($('#qt')) $('#qt').value = ''; qgrow(); };
 async function post(o, text) {
@@ -82,7 +85,7 @@ async function post(o, text) {
 function where(ids) {
   S.wids = ids; const r = ids.length && R.find(x => x.id === ids[0]), n = r ? { date: r.date, hm: hmOf(r) } : clock();
   const l = cands(n.date, n.hm, r ? r.near : fresh() ? nearby(S.me.at) : [], ids), v = r ? spotKey(r) : cur().v;
-  sheet('どこの記録ですか', `${r ? `<p class="sub">${md(r.date)}　${esc(hmOf(r))}${ids.length > 1 ? `　${ids.length}件まとめて直します` : ''}</p>` : ''}<div class="wl2">${l.map(c => cbtn(c, 'wset', c.v === v)).join('')}</div><label class="f">すべての行き先から探す<input id="wq" autocomplete="off" placeholder="名前、街、種類"></label><div id="wr" class="wl2"></div><label class="f">行き先にない場所の名前<input id="wn" value="${esc(v[0] === '=' ? v.slice(1) : '')}"></label><div class="two" style="margin-top:12px"><button class="btn" data-a="wname">この名前にする</button><button class="btn" data-a="wset" data-v="">場所を付けない</button></div>`, '', 'where');
+  sheet('どこの記録ですか', `${r ? `<p class="sub">${md(r.date)}　${esc(hmOf(r))}${ids.length > 1 ? `　${ids.length}件まとめて直します` : ''}</p>` : ''}<button class="btn go" data-a="lopen">地図のリンクから入れる</button><div class="wl2" style="margin-top:12px">${l.map(c => cbtn(c, 'wset', c.v === v)).join('')}</div><label class="f">すべての行き先から探す<input id="wq" autocomplete="off" placeholder="名前、街、種類"></label><div id="wr" class="wl2"></div><label class="f">行き先にない場所の名前<input id="wn" value="${esc(v[0] === '=' ? v.slice(1) : '')}"></label><div class="two" style="margin-top:12px"><button class="btn" data-a="wname">この名前にする</button><button class="btn" data-a="wset" data-v="">場所を付けない</button></div>`, '', 'where');
   wfind();
 }
 function wfind() {
@@ -93,6 +96,81 @@ async function wset(v) {
   const ids = S.wids || []; if (!ids.length) S.pick = { v, date: clock().date, t: Date.now() };
   for (const id of ids) { const r = R.find(x => x.id === id && !x.deleted); if (r) await saveRec(setKey({ ...r }, v)); }
   close(); render(true); toast(v ? `「${keyName(v)}」にしました。` : '場所を外しました。');
+}
+
+/* ---------- 地図のリンクから場所を入れる。百度地図とAppleマップの「共有」の文やリンクを読む ---------- */
+const MAPURL = /https?:\/\/(?:j\.map\.baidu\.com|map\.baidu\.com|maps\.apple\.com|maps\.apple)\/[^\s<>"'，。、）)」】]*/i;
+const lkAt = g => g.map(r => r.lk).find(Boolean);
+// 中国の中の地図は位置がわざとずらしてあることがある。GPSの位置に直す
+const gcjOff = (la, ln) => {
+  const P = Math.PI, x = ln - 105, y = la - 35, q = Math.sqrt(Math.abs(x)), s = (20 * Math.sin(6 * x * P) + 20 * Math.sin(2 * x * P)) * 2 / 3, r = la / 180 * P, m = 1 - .00669342162296594323 * Math.sin(r) ** 2;
+  const a = -100 + 2 * x + 3 * y + .2 * y * y + .1 * x * y + .2 * q + s + (20 * Math.sin(y * P) + 40 * Math.sin(y / 3 * P)) * 2 / 3 + (160 * Math.sin(y / 12 * P) + 320 * Math.sin(y * P / 30)) * 2 / 3;
+  const b = 300 + x + 2 * y + .1 * x * x + .1 * x * y + .1 * q + s + (20 * Math.sin(x * P) + 40 * Math.sin(x / 3 * P)) * 2 / 3 + (150 * Math.sin(x / 12 * P) + 300 * Math.sin(x / 30 * P)) * 2 / 3;
+  return [a * 180 / (6378245 * (1 - .00669342162296594323) / (m * Math.sqrt(m)) * P), b * 180 / (6378245 / Math.sqrt(m) * Math.cos(r) * P)];
+};
+const gcj2wgs = ([la, ln]) => { let a = la, b = ln; for (let i = 0; i < 3; i++) { const [x, y] = gcjOff(a, b); a = la - x; b = ln - y; } return [a, b]; };
+const okAt = a => a && a[0] > 18 && a[0] < 54 && a[1] > 73 && a[1] < 136 ? a.map(n => Math.round(n * 1e5) / 1e5) : null;
+const NONAME = /^(地图上的点|標記的地點|标记的位置|ドロップされたピン|マークされた場所|Dropped Pin|Marked Location|我的位置)$/i;
+// 長いリンクは、つながっていなくても読める
+function fromUrl(s) {
+  let u; try { u = new URL(s); } catch (e) { return {}; }
+  const q = u.searchParams, o = {}, pair = t => { const m = /^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/.exec(t || ''); return m && [+m[1], +m[2]]; };
+  if (/baidu/.test(u.hostname)) {
+    const seg = u.pathname.split('/'); if (/^(poi|search)$/.test(seg[1])) o.zh = decodeSafe(seg[2] || '').replace(/\+/g, ' ');
+  } else {
+    o.name = q.get('name') || (pair(q.get('q')) ? '' : q.get('q')) || ''; o.addr = q.get('address') || '';
+    const p = ['coordinate', 'll', 'q', 'center', 'sll'].map(k => pair(q.get(k))).find(Boolean);
+    if (p) { const a = [p, gcj2wgs(p)]; o.at = okAt(fresh() ? a.sort((x, y) => meters(S.me.at, x) - meters(S.me.at, y))[0] : a[0]); }
+    if (/[ぁ-んァ-ヶ]/.test(o.name)) o.zh = ''; else o.zh = o.name;
+  }
+  if (NONAME.test(o.name || '')) o.name = ''; if (NONAME.test(o.zh || '')) o.zh = ''; return o;
+}
+const decodeSafe = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
+function fromText(t) {
+  const url = (MAPURL.exec(t) || [''])[0], rest = t.replace(/https?:\/\/\S+/g, '\n').replace(/查看详情|点击查看|>>|#百度地图#|\[?百度地图\]?|来自百度地图|Appleマップ|Apple Maps/g, '\n'), m = /(?:这里是|我在)\s*([^：:\n]+)[：:]?\s*([^\n]*)/.exec(rest);
+  const p = m ? { zh: m[1].trim(), addr: m[2].trim() } : rest.trim() ? readPaste(rest) : { zh: '', addr: '' }, u = url ? fromUrl(url) : {};
+  if (NONAME.test(p.zh)) p.zh = '';
+  return { url, name: u.name || '', zh: p.zh || u.zh || '', addr: p.addr || u.addr || '', at: u.at || null };
+}
+let L = null; // 読み取ったもの
+function lopen(t = '') {
+  L = null;
+  sheet('地図のリンクから入れる', `<p class="sub">百度地図かAppleマップで場所を開き、「共有」からコピーします。文ごと貼ってもかまいません。</p><button class="btn go" data-a="lpaste" style="margin-top:10px">コピーしたものを貼る</button>${area('lt', '貼る欄（指で長押しして貼ってもかまいません）', t)}<p id="ls" class="sub" style="margin-top:8px" role="status" aria-live="polite"></p>${field('ln', '記録に出す名前')}${field('la', '住所（分かれば）', '', 'lang="zh-Hans"')}<label class="chk"><input type="checkbox" id="lp"><span><b>行き先にも入れる</b><br><span class="sub">入れなければ、記録だけに残ります。</span></span></label>`, '<button class="btn save" data-a="lset">この場所にする</button>', 'link');
+  if (t) lread();
+}
+const lput = (id, v) => { const e = $('#' + id); if (e && v && (!e.value || e.value === e.dataset.auto)) e.value = e.dataset.auto = v; };
+async function lread() {
+  const t = val('lt'), say = s => { if ($('#ls')) $('#ls').textContent = s; }; if (!t) { L = null; return say(''); }
+  const me = L = fromText(t), show = () => { lput('ln', L.name || L.zh); lput('la', L.addr); };
+  const done = () => say(!L.url && !val('ln') ? '' : !val('ln') ? `${/baidu/.test(L.url) ? '百度のリンクだけでは、名前が分かりません' : '名前は読み取れませんでした'}。名前を入れれば残せます。リンクも一緒に残るので、あとで地図を開けます。` : L.at ? '名前と位置を読み取りました。名前は書き直せます。' : '名前を読み取りました。位置は分かりません。');
+  show(); if (!/^https?:\/\/maps\.apple\//i.test(L.url)) return done(); // 短いリンクの先だけ、つながっているときに調べる
+  if (!ready() || !AU || AU.dead || !navigator.onLine) return done();
+  say('リンクの先を調べています…');
+  try {
+    const r = await api('/rest/v1/rpc/tabi_link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ u: L.url }) }, 12000), j = json(r);
+    if (L !== me || !$('#ln')) return; if (!r.ok || !j) throw new Error('link ' + r.status);
+    const u = MAPURL.test(j) ? fromUrl(j) : {}; L.at ||= u.at || null; L.name ||= u.name || ''; L.zh ||= u.zh || ''; L.addr ||= u.addr || '';
+    show(); done();
+  } catch (e) { console.warn(e); if (L === me && $('#ln')) done(); }
+}
+const cityAt = k => /苏州|蘇州|Suzhou/i.test(k.addr + k.zh) || (k.at && k.at[1] < 120.95) ? '蘇州' : '上海';
+const addLink = async (name, k) => { const id = uid('p'); U.places.push({ id, type: '見つけた', ja: name, zh: k.zh || '', addr: k.addr || '', city: cityAt(k), hours: '', note: '', ...(k.at ? { at: k.at, rough: 1 } : {}), ...(k.url ? { map: k.url } : {}) }); await saveU(); return id; };
+async function lset() {
+  const name = val('ln').slice(0, 60); if (!name) return toast('名前を入れてください。');
+  const x = L || {}, k = { url: x.url || '', zh: x.zh || (/[ぁ-んァ-ヶ]/.test(name) ? '' : name), addr: val('la'), at: x.at || null }, same = places().find(p => p.ja === name || (k.zh && p.zh === k.zh));
+  if (same) return wset(same.id);
+  if ($('#lp').checked) return wset(await addLink(name, k));
+  LK[name] = k; try { localStorage.setItem('tabimado-lk', JSON.stringify(LK)); } catch (e) {}
+  return wset('=' + name);
+}
+function lshow(name) {
+  const k = links()[name]; if (!k) return; const url = MAPURL.exec(k.url || '')?.[0], x = { zh: k.zh || name, addr: k.addr || '' };
+  sheet(name, `${x.zh !== name ? `<p lang="zh-Hans" style="font-size:22px;font-weight:600">${esc(x.zh)}</p>` : ''}${x.addr ? `<p lang="zh-Hans">${esc(x.addr)}</p>` : ''}${url ? `<div class="stack"><a class="btn go" href="${esc(url)}">もとの地図のリンクを開く</a></div>` : ''}${viewer() ? '' : `<div class="stack"><button class="btn" data-a="ladd" data-v="${esc(name)}">行き先にも入れる</button></div>`}${goBtns(x)}`);
+}
+async function ladd(name) {
+  const k = links()[name]; if (!k) return; const id = await addLink(name, k);
+  for (const r of R.filter(r => !r.deleted && r.place === name && r.lk)) await saveRec(setKey({ ...r }, id));
+  close(); render(true); toast(`「${name}」を行き先に入れました。`);
 }
 
 /* ---------- 訪問地の写真。電波なしでも出るよう、アプリの中に持つ ---------- */
@@ -155,7 +233,7 @@ function story(l) {
     const key = x => spotKey(spot(x) ? { pid: spot(x).id } : x), home = x => x.id.startsWith('w_') && !key(x), k = key(r), p = spot(r); let j = i + 1; while (j < l.length && l[j].date === day && (home(l[j]) || (key(l[j]) === k && !home(r)))) j++;
     const g = l.slice(i, j), us = g.filter(x => !home(x)), a = hmOf(g[0]), z = hmOf((us.length ? us : g).slice(-1)[0]), first = p && !seen.has(day + k), x = first && pic(p); if (p) seen.add(day + k);
     const time = a === z ? a : `${a}〜${z}`, own = us.filter(canEdit).map(x => x.id).join(' ');
-    out += `<section class="st">${x ? `<button class="stp" data-a="place" data-v="${p.id}"><img src="${x.src}" alt="${esc(short(p.ja))}の写真"><span><small>${esc(time)}</small>${esc(short(p.ja))}</span></button>${credit(x)}` : `<h3><small>${esc(time)}</small>${p ? `<button data-a="place" data-v="${p.id}">${esc(short(p.ja))}</button>` : esc(r.place || (home(r) ? '日本から' : '移動中など'))}</h3>`}${first && (p.about || p.rec) ? `<p class="abt">${esc(p.about || p.rec.text)}</p>` : ''}${flow(g)}<div class="stf"><button data-a="qre" data-v="${g[g.length - 1].id}">ここにひとこと</button>${own && !viewer() ? `<button data-a="where" data-v="${own}">${k ? '場所を直す' : '場所を選ぶ'}</button>` : ''}</div></section>`; i = j;
+    out += `<section class="st">${x ? `<button class="stp" data-a="place" data-v="${p.id}"><img src="${x.src}" alt="${esc(short(p.ja))}の写真"><span><small>${esc(time)}</small>${esc(short(p.ja))}</span></button>${credit(x)}` : `<h3><small>${esc(time)}</small>${p ? `<button data-a="place" data-v="${p.id}">${esc(short(p.ja))}</button>` : key(r)[0] === '=' && lkAt(g) ? `<button data-a="lshow" data-v="${esc(r.place)}">${esc(r.place)}</button>` : esc(r.place || (home(r) ? '日本から' : '移動中など'))}</h3>`}${first && (p.about || p.rec) ? `<p class="abt">${esc(p.about || p.rec.text)}</p>` : ''}${flow(g)}<div class="stf"><button data-a="qre" data-v="${g[g.length - 1].id}">ここにひとこと</button>${own && !viewer() ? `<button data-a="where" data-v="${own}">${k ? '場所を直す' : '場所を選ぶ'}</button>` : ''}</div></section>`; i = j;
   }
   return out;
 }
@@ -173,7 +251,7 @@ VIEW.record = () => {
   const l = list.filter(r => (S.rec !== 'photo' || r.photos.length) && (!S.rday || r.date === S.rday));
   const days = chips('rday', [['', 'すべての日'], ...[...new Set([...D.days.map(d => d.date), ...list.map(r => r.date)])].sort().map(d => [d, `${+d.slice(5, 7)}/${+d.slice(8)}`])], S.rday || '');
   const roll = rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '';
-  const more = `<div class="pad ed"><button class="btn small" data-a="recnew">時刻や金額をくわしく入れる</button></div>`;
+  const more = `<div class="pad ed"><button class="lnk" data-a="recnew">時刻や金額をくわしく入れる</button></div>`;
   if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + days + roll + ([...new Set(o.map(r => r.date))].map(d => { const g = o.filter(r => r.date === d); return dayHead(d, g) + grid(ph(g)).replace('class="tls', 'class="tls all'); }).join('') || '<p class="pad">まだ写真がありません。</p>'); }
   return top + (viewer() ? nowBox() : '') + days + roll + (l.some(r => r.photos.length) && !R.some(r => r.ph) ? '<p class="pad sub">写真を長押しすると、コメントを付けられます。</p>' : '') + (l.length ? story(l) : `<div class="pad"><p><b>${list.length ? 'この日の記録はまだありません。' : 'まだ記録がありません。'}</b></p><p>${viewer() ? '写真を長押しすると、コメントを付けられます。届くと、ここに時刻の順で並びます。下の欄から、ふたりにひとこと送れます。' : '下の欄に書いて「残す」を押すだけです。キーボードのマイクを押すと、話して書けます。「香水 88元」のように書くと、買い物の合計にも入ります。'}</p></div>`) + more;
 };
@@ -194,9 +272,11 @@ Object.assign(A, {
   cdel: async v => { const r = R.find(x => x.id === v); if (!canEdit(r)) return; const p = r.ph; r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); if ($('#cl')) $('#cl').innerHTML = talkList(p); render(true); toast('コメントを消しました。', async () => { delete r.deleted; await put('records', r); changed(); if ($('#cl')) $('#cl').innerHTML = talkList(p); }); },
   qre: v => { S.re = v || null; qtop(); if (v) $('#qt')?.focus(); },
   where: v => where(v ? v.split(' ') : []), wset, wname: () => { const t = val('wn'); return t ? wset('=' + t) : toast('名前を入れてください。'); },
+  lopen: () => lopen(), lset, lshow, ladd,
+  lpaste: async () => { try { const t = await navigator.clipboard.readText(); if (!t.trim()) return toast('コピーしたものがありません。'); if (!$('#lt')) return; $('#lt').value = t; for (const i of ['ln', 'la']) $('#' + i).value = ''; lread(); } catch (e) { $('#lt')?.focus(); toast('下の欄を長押しして貼ってください。'); } },
   fp: v => { $('#fpid').value = v[0] === '=' ? '' : v; $('#fplace').value = v[0] === '=' ? v.slice(1) : ''; readForm(); document.querySelectorAll('#sheet .cand').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'qt') { S.q = e.target.value; if (!MONEY.test(S.q)) S.qk = null; qkeep(); qgrow(); qtop(); } if (e.target.id === 'wq') wfind(); if (e.target.id === 'ct') { e.target.style.height = 'auto'; e.target.style.height = Math.min(132, e.target.scrollHeight + 4) + 'px'; } });
+document.addEventListener('input', e => { if (e.target.id === 'qt' && !viewer() && !S.re && MAPURL.test(e.target.value)) { const t = e.target.value; qclear(); qtop(); e.target.blur(); S.wids = []; return lopen(t); } if (e.target.id === 'qt') { S.q = e.target.value; if (!MONEY.test(S.q)) S.qk = null; qkeep(); qgrow(); qtop(); } if (e.target.id === 'wq') wfind(); if (e.target.id === 'lt') { clearTimeout(lread.t); lread.t = setTimeout(() => $('#lt') && lread(), 300); } if (e.target.id === 'ct') { e.target.style.height = 'auto'; e.target.style.height = Math.min(132, e.target.scrollHeight + 4) + 'px'; } });
 // 下のボタンを押してもキーボードを閉じない
 document.addEventListener('mousedown', e => { if (e.target.closest('.qb') && e.target.id !== 'qt') e.preventDefault(); });
 // 書いている間は下の並びをかくし、キーボードの上にぴったり収める
