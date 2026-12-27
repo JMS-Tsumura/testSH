@@ -95,22 +95,23 @@ const gone = p => { if (!Y) return; if (Y.up[p]) Y.delp = [...(Y.delp || []), p]
 /* ---------- 普通のカメラで撮った写真をまとめて足す。撮った時刻と場所で分ける ---------- */
 async function pickMany(files) {
   toast(`${files.length}枚を入れています。`); const l = []; let bad = 0;
-  for (const f of files) try { const m = readExif(await f.arrayBuffer()), id = await addPhoto(f), date = m.date || today(), hm = m.hm || hmNow(); l.push({ id, date, hm, pid: guess(m.at, date, hm), known: !!m.date }); } catch (e) { console.error(e); bad++; }
+  for (const f of files) try { const m = readExif(await f.arrayBuffer()), id = await addPhoto(f), date = m.date || today(), hm = m.hm || hmNow(); l.push({ id, date, hm, pid: guess(m.at, date, hm), known: !!m.date, at: !!m.at }); } catch (e) { console.error(e); bad++; }
   l.sort((a, b) => (a.date + a.hm).localeCompare(b.date + b.hm)); const out = [], mins = x => +x.hm.slice(0, 2) * 60 + +x.hm.slice(3);
   for (const x of l) { const g = out[out.length - 1], z = g && g[g.length - 1]; if (z && z.date === x.date && z.pid === x.pid && mins(x) - mins(z) <= 30) g.push(x); else out.push([x]); }
   for (const g of out) await saveRec({ id: uid('r'), kind: '写真', cat: 'その他', date: g[0].date, hm: g[0].hm, title: '', amount: '', place: '', pid: g[0].pid, memo: '', photos: g.map(x => x.id), at: new Date().toISOString(), who: AU ? AU.who : '' });
   S.tab = 'record'; S.rec = 'all'; if (l.length) S.rday = l.every(x => x.date === l[0].date) ? l[0].date : ''; render();
-  toast(`${l.length}枚を入れました。${l.some(x => !x.known) ? '撮った時刻が分からない写真は、いまの時刻にしました。' : ''}${bad ? `${bad}枚は読めませんでした。` : ''}`);
+  toast(`${l.length}枚を入れました。${l.some(x => !x.known) ? '撮った時刻が分からない写真は、いまの時刻にしました。' : ''}${l.some(x => !x.at) ? `${l.filter(x => !x.at).length}枚は場所の情報がなく、訪問地は予定から推測しました。` : ''}${bad ? `${bad}枚は読めませんでした。` : ''}`);
 }
 
 /* ---------- その場で撮る ---------- */
-const locate1 = async () => { if (navigator.geolocation) try { return await ask({ enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }); } catch (e) {} return null; };
+let denied = false;
+const locate1 = async () => { if (navigator.geolocation) try { const q = await ask({ enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }); denied = false; return q; } catch (e) { denied = e.code === 1; } return null; };
 async function shoot(file, into) {
   const when = new Date(), date = today(), hm = hmNow(when), buf = await file.arrayBuffer(), jpg = !!exifAt(buf);
   toast('写真を残しています。');
   const id = await addPhoto(file);
   // 位置を待たずに先に残す
-  const keep = b => put('photos', { id: 'o_' + id, data: b, when: when.getTime(), type: jpg ? 'image/jpeg' : file.type || 'image/jpeg' });
+  const keep = (b, pos) => put('photos', { id: 'o_' + id, data: b, pos: !!pos, when: when.getTime(), type: jpg ? 'image/jpeg' : file.type || 'image/jpeg' });
   await keep(jpg ? writeExif(buf, when, null) : buf); Y.roll = [...(Y.roll || []), id]; await saveY();
   let r = into && R.find(x => x.id === into && !x.deleted);
   if (r) { if (F && F.id === r.id) readForm(); r = { ...r, ...(F && F.id === r.id ? F : {}) }; r.photos = [...r.photos, id]; }
@@ -119,12 +120,13 @@ async function shoot(file, into) {
   prepared = null; gen++;
   const wait = locating = locate1(); const q = await wait; if (!q) { if (locating === wait) locating = null; return; }
   const pos = { at: [q.coords.latitude, q.coords.longitude], acc: q.coords.accuracy };
-  if (jpg && (Y.roll || []).includes(id)) await keep(writeExif(buf, when, pos)); prepared = null; gen++;
+  if (jpg && (Y.roll || []).includes(id)) await keep(writeExif(buf, when, pos), pos); prepared = null; gen++;
   if (locating === wait) locating = null;
   if (into) return;
   const now = R.find(x => x.id === r.id); if (!now || now.deleted || (F && F.id === r.id && F.touched)) return;
   const pid = guess(pos.at, date, hm); near = nearest(pos.at).filter(x => x[0] <= 2000).slice(0, 8).map(x => x[1].id);
-  if (F && F.id === r.id && sheetName === 'form') { readForm(); F.pid = pid; $('#fpid').innerHTML = spots().map(([k, t]) => `<option value="${esc(k)}"${k === pid ? ' selected' : ''}>${esc(t)}</option>`).join(''); await saveRec({ ...now, ...strip(F) }); } // 書いている途中の欄には触らない else if (now.pid !== pid) { await saveRec({ ...now, pid }); refresh(); }
+  if (F && F.id === r.id && sheetName === 'form') { readForm(); F.pid = pid; $('#fpid').innerHTML = spots().map(([k, t]) => `<option value="${esc(k)}"${k === pid ? ' selected' : ''}>${esc(t)}</option>`).join(''); await saveRec({ ...now, ...strip(F) }); } // 書いている途中の欄には触らない
+  else if (now.pid !== pid) { await saveRec({ ...now, pid }); refresh(); }
 }
 let near = [];
 const strip = f => { const { isNew, quick, touched, ...r } = f; return r; };
@@ -135,9 +137,9 @@ function quick(r) { F = { ...JSON.parse(JSON.stringify(r)), quick: true }; form(
 let prepared = null, given = null, locating = null, gen = 0;
 const rollN = () => (Y && Y.roll || []).length;
 async function prepare() {
-  const ids = (Y.roll || []).slice(0, 20), files = [], real = [], my = gen;
-  for (const id of ids) { const o = await get('photos', 'o_' + id); if (!o) { Y.roll = Y.roll.filter(x => x !== id); continue; } const d = new Date(o.when); files.push(new File([o.data], `TABI_${today().slice(0, 4)}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}_${id.slice(-3)}.jpg`, { type: o.type, lastModified: o.when })); real.push(id); }
-  const p = { ids: real, files, key: (Y.roll || []).length }; if (my === gen) prepared = p; return p;
+  const ids = (Y.roll || []).slice(0, 20), files = [], real = [], my = gen; let withPos = 0;
+  for (const id of ids) { const o = await get('photos', 'o_' + id); if (!o) { Y.roll = Y.roll.filter(x => x !== id); continue; } const d = new Date(o.when); files.push(new File([o.data], `TABI_${today().slice(0, 4)}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}_${id.slice(-3)}.jpg`, { type: o.type, lastModified: o.when })); real.push(id); if (o.pos) withPos++; }
+  const p = { ids: real, files, withPos, key: (Y.roll || []).length }; if (my === gen) prepared = p; return p;
 }
 async function roll() {
   if (!rollN()) return toast('カメラロールに入れていない写真はありません。');
@@ -146,7 +148,7 @@ async function roll() {
   if (!navigator.canShare || !navigator.canShare({ files: p.files })) return toast('このiPhoneでは、まとめて渡せませんでした。');
   try { await navigator.share({ files: p.files }); } catch (e) { if (e.name === 'AbortError') return; return toast(e.name === 'NotAllowedError' ? '用意ができました。もう一度押してください。' : '共有の画面を開けませんでした。'); }
   given = p; if (F && sheetName === 'form') await flush();
-  sheet('カメラロールに入りましたか', `<p>${p.files.length}枚を渡しました。写真アプリに入っていれば「入った」を押してください。アプリの中の写真は、どちらでも残ります。</p>`, `<div class="two"><button class="btn" data-a="close">まだ</button><button class="btn save" data-a="rolled">入った</button></div>`);
+  sheet('カメラロールに入りましたか', `<p>${p.files.length}枚を渡しました。写真アプリに入っていれば「入った」を押してください。アプリの中の写真は、どちらでも残ります。</p><p class="sub">撮った場所を書き足して渡した写真: ${p.withPos}枚（${p.files.length}枚のうち）${p.withPos < p.files.length ? `<br>${denied ? '現在地が許可されていません。iPhoneの「設定」→「プライバシーとセキュリティ」→「位置情報サービス」→「SafariのWebサイト」で許可してください。' : '残りは、現在地が分からなかった写真です。'}` : ''}</p>`, `<div class="two"><button class="btn" data-a="close">まだ</button><button class="btn save" data-a="rolled">入った</button></div>`);
 }
 async function rolled() { const p = given; if (p) { for (const id of p.ids) await del('photos', 'o_' + id); Y.roll = (Y.roll || []).filter(x => !p.ids.includes(x)); await saveY(); } prepared = given = null; gen++; close(); render(true); toast(rollN() ? `残り${rollN()}枚です。もう一度まとめて保存してください。` : 'カメラロールへの保存が終わりました。'); }
 async function flush() { if (F && F.quick) { readForm(); const now = R.find(x => x.id === F.id); if (now && !now.deleted) await saveRec({ ...now, ...strip(F) }); F = null; noDraft(); } }

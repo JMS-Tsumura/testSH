@@ -145,7 +145,7 @@ ${l.map(p => { const m = distTo(p), t = tier(m); return `<button class="place${t
     }
     const l = list.filter(r => (S.rec === 'all' || r.kind === S.rec) && (!S.rday || r.date === S.rday));
     const days = chips('rday', [['', 'すべての日'], ...[...new Set([...D.days.map(d => d.date), ...list.map(r => r.date)])].sort().map(d => [d, `${+d.slice(5, 7)}/${+d.slice(8)}`])], S.rday || '');
-    return days + head + (rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '') + (l.length ? story(l) : `<p class="pad">${list.length ? 'この条件の記録はありません。' : viewer() ? 'まだ記録がありません。届くとここに並びます。' : 'まだ記録がありません。下の「写真を撮る」から始められます。'}</p>`);
+    return days + head + (rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '') + (l.length ? story(l) : `<p class="pad">${list.length ? 'この条件の記録はありません。' : viewer() ? 'まだ記録がありません。届くとここに並びます。' : 'まだ記録がありません。iPhoneのカメラで撮り、下の「撮った写真を選ぶ」で足せます。'}</p>`);
   },
   ready() {
     const bk = b => { const n = U.notes[b.id] || {}; return `<div class="card"><h3>${esc(b.title)}</h3>${(b.lines || []).map(t => `<p>${esc(t)}</p>`).join('')}${b.zh || b.addr ? `<p lang="zh-Hans">${esc(b.zh || '')}<br>${esc(b.addr || '')}</p>` : ''}${n.no ? `<p><span class="sub">予約番号</span> <b>${esc(n.no)}</b></p>` : ''}${n.memo ? `<p>${esc(n.memo)}</p>` : ''}<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn small" data-a="bkedit" data-v="${b.id}">${n.no ? '書き直す' : '予約番号を入れる'}</button>${b.addr ? `<button class="btn small" data-a="bkaddr" data-v="${b.id}">住所を見せる</button>` : ''}</div></div>`; };
@@ -164,7 +164,7 @@ const cam = (cls, text) => `<label class="btn save ed ${cls}"${text ? '' : ' ari
 const FOOT = {
   today: d => { const l = plan(d.date).filter(x => !x.done).map(info).filter(x => x.addr || x.zh); return `${l.length > 1 ? `<a class="btn go2" href="${esc(route(l))}">この順でAppleマップを開く</a>` : '<button class="btn save" data-a="recnew">記録を残す</button>'}${cam('plus', '')}<button class="btn save plus" data-a="itemnew" aria-label="予定を足す">＋</button>`; },
   places: () => `<button class="btn go" data-a="locate">${S.me ? '現在地を取り直す' : '現在地と比べる'}</button>${cam('plus', '')}<button class="btn save plus" data-a="placenew" aria-label="見つけた場所を足す">＋</button>`,
-  record: () => `${cam('', '写真を撮る')}<label class="btn ed pickl">選ぶ<input type="file" id="fpick" accept="image/*" multiple></label><button class="btn save plus" data-a="recnew" aria-label="メモや買い物を残す">＋</button>`
+  record: () => `<label class="btn save ed pickl">撮った写真を選ぶ<input type="file" id="fpick" accept="image/*" multiple></label>${cam('plus', '')}<button class="btn save plus" data-a="recnew" aria-label="メモや買い物を残す">＋</button>`
 };
 const route = l => `https://maps.apple.com/directions?source=${enc(dest(l[0]))}${l.slice(1, -1).map(x => '&waypoint=' + enc(dest(x))).join('')}&destination=${enc(dest(l[l.length - 1]))}&mode=driving`;
 const srcLink = s => `<a href="${esc(s.url)}">${esc(s.label)}</a>`;
