@@ -189,7 +189,7 @@ function syncText(now) {
 }
 let stat = '';
 const showStat = s => { stat = s || ''; const e = $('#syn'); if (e) e.textContent = syncText(stat); };
-const syncBox = () => !ready() || !Y ? '' : `<div class="sec"><h2>3人で見る（同期）</h2></div><div class="card"><p>${AU ? `<b>${esc(nick(AU.who))}</b>でログイン中${viewer() ? '（見る、ひとこと、写真）' : ''}。` : ''}<span id="syn">${esc(syncText(stat))}</span></p><p class="sub">送るのは予定、行き先、メモ、記録と写真です。予約番号と保険の番号は送りません。</p><div class="row" style="margin-top:10px;flex-wrap:wrap">${!AU || AU.dead ? '<button class="btn small" data-a="login">ログインする</button>' : `${Y.off ? '' : '<button class="btn small" data-a="syncnow">いま合わせる</button>'}<button class="btn small" data-a="syncoff">${Y.off ? '同期を始める' : '同期を止める'}</button><button class="btn small" data-a="login">別の人でログイン</button>`}</div></div>`;
+const syncBox = () => !ready() || !Y ? '' : `<div class="sec"><h2>3人で見る（同期）</h2><p>${AU ? `<b>${esc(nick(AU.who))}</b>でログイン中${viewer() ? '（見る、ひとこと、写真）' : ''}。` : ''}<span id="syn">${esc(syncText(stat))}</span></p><p class="sub">送るのは予定、行き先、メモ、記録と写真です。予約番号と保険の番号は送りません。</p><div class="row" style="margin-top:10px;flex-wrap:wrap">${!AU || AU.dead ? '<button class="btn small" data-a="login">ログインする</button>' : `${Y.off ? '' : '<button class="btn small" data-a="syncnow">いま合わせる</button>'}<button class="btn small" data-a="syncoff">${Y.off ? '同期を始める' : '同期を止める'}</button><button class="btn small" data-a="login">別の人でログイン</button>`}</div></div>`;
 async function startSync() {
   Y = await get('kv', 'sync') || { m: {}, rev: 0, up: {}, delp: [], base: 1, first: 1 }; AU = await get('kv', 'auth') || null; mark();
 }

@@ -54,6 +54,28 @@ function plan(day) {
 const edit = (id, o) => { U.edits[id] = { ...U.edits[id], ...o }; return saveU(); };
 const info = it => { const p = it.place && place(it.place); return { ja: it.title || (p && p.ja) || '', zh: it.zh || (p && p.zh) || '', addr: it.addr || (p && p.addr) || '', p }; };
 
+/* ---------- 窓の柄 ---------- */
+const ICE = 'M-2.9 -3.5L11.7 2.3L12.3 9.1L-2.2 14.1L-6.9 0.3ZM57.1 -3.5L71.7 2.3L72.3 9.1L57.8 14.1L53.1 0.3ZM-2.2 14.1L12.3 9.1L16.1 14.3L9.3 26.6L0.8 29.4L-3 27.4L-3.9 18.1ZM57.8 14.1L72.3 9.1L76.1 14.3L69.3 26.6L60.8 29.4L57 27.4L56.1 18.1ZM0.8 29.4L9.3 26.6L14.7 30.2L15.5 45.7L3.3 42.7ZM60.8 29.4L69.3 26.6L74.7 30.2L75.5 45.7L63.3 42.7ZM11.7 62.3L-2.9 56.5L-2.6 49.7L3.3 42.7L15.5 45.7L17.4 47.1L14.3 59.3ZM71.7 62.3L57.1 56.5L57.4 49.7L63.3 42.7L75.5 45.7L77.4 47.1L74.3 59.3ZM11.7 2.3L-2.9 -3.5L-2.6 -10.3L3.3 -17.3L15.5 -14.3L17.4 -12.9L14.3 -0.7ZM12.3 9.1L11.7 2.3L14.3 -0.7L28.8 1.5L30.7 13.6L26.9 15.9L16.1 14.3ZM12.3 69.1L11.7 62.3L14.3 59.3L28.8 61.5L30.7 73.6L26.9 75.9L16.1 74.3ZM9.3 26.6L16.1 14.3L26.9 15.9L26.7 31.2L14.7 30.2ZM15.5 45.7L14.7 30.2L26.7 31.2L28.8 34.2L27.9 42.7L26.4 44.8L17.4 47.1ZM14.3 59.3L17.4 47.1L26.4 44.8L31.8 55.7L28.8 61.5ZM14.3 -0.7L17.4 -12.9L26.4 -15.2L31.8 -4.3L28.8 1.5ZM36.7 14.1L30.7 13.6L28.8 1.5L31.8 -4.3L41 -3.5L46.3 1.4L40.5 11.6ZM36.7 74.1L30.7 73.6L28.8 61.5L31.8 55.7L41 56.5L46.3 61.4L40.5 71.6ZM26.9 15.9L30.7 13.6L36.7 14.1L44 29.1L28.8 34.2L26.7 31.2ZM43.1 44.4L27.9 42.7L28.8 34.2L44 29.1L47 30.4L45.5 42.9ZM41 56.5L31.8 55.7L26.4 44.8L27.9 42.7L43.1 44.4ZM53.1 0.3L57.8 14.1L56.1 18.1L40.5 11.6L46.3 1.4ZM53.1 60.3L57.8 74.1L56.1 78.1L40.5 71.6L46.3 61.4ZM56.1 18.1L57 27.4L47 30.4L44 29.1L36.7 14.1L40.5 11.6ZM57 27.4L60.8 29.4L63.3 42.7L57.4 49.7L45.5 42.9L47 30.4ZM-3 27.4L0.8 29.4L3.3 42.7L-2.6 49.7L-14.5 42.9L-13 30.4ZM57.4 49.7L57.1 56.5L53.1 60.3L46.3 61.4L41 56.5L43.1 44.4L45.5 42.9ZM57.4 -10.3L57.1 -3.5L53.1 0.3L46.3 1.4L41 -3.5L43.1 -15.6L45.5 -17.1Z';
+const TILE = {
+  ice: [60, `<path d="${ICE}"/>`],
+  begonia: [40, '<path d="M20 4a8 8 0 0 1 8 8a8 8 0 0 1 0 16a8 8 0 0 1-16 0a8 8 0 0 1 0-16a8 8 0 0 1 8-8Z"/><circle cx="20" cy="20" r="3.5"/><path d="M20 0v4M20 36v4M0 20h4M36 20h4M0 0l12 12M40 0L28 12M0 40l12-12M40 40L28 28"/>'],
+  brick: [36, '<path d="M0 0h36M0 12h36M0 24h36M9 0v12M27 12v12M9 24v12M0 36h36"/>'],
+  deco: [40, [0, 40].map(x => [18, 12, 6].map(r => `<path d="M${x - r} 20a${r} ${r} 0 0 1 ${2 * r} 0"/>`).join('')).join('') + [18, 12, 6].map(r => `<path d="M${20 - r} 40a${r} ${r} 0 0 1 ${2 * r} 0"/>`).join('') + '<path d="M0 20h40M0 40h40"/>'],
+  moon: [44, '<circle cx="22" cy="22" r="17"/><circle cx="22" cy="22" r="8"/><path d="M22 5v9M22 30v9M5 22h9M30 22h9M10 10l6.300 6.300M34 10l-6.300 6.300M10 34l6.300-6.300M34 34l-6.300-6.300"/>']
+};
+const FRAME = {
+  ice: 'M30 4H70L96 30V70L70 96H30L4 70V30Z',
+  begonia: 'M50 4a23 23 0 0 1 23 23a23 23 0 0 1 0 46a23 23 0 0 1-46 0a23 23 0 0 1 0-46a23 23 0 0 1 23-23Z',
+  brick: 'M14 96V44a36 36 0 0 1 72 0V96Z',
+  deco: 'M10 96V40H22V24H34V10H66V24H78V40H90V96Z',
+  moon: 'M50 4a46 46 0 1 1 0 92a46 46 0 1 1 0-92Z'
+};
+let wn = 0;
+function win(d, cls = '') {
+  const id = 'w' + ++wn, [n, art] = TILE[d.win], line = d.ink === '#ffffff' ? '#ffffff' : '#10231f';
+  return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><defs><pattern id="${id}" width="${n}" height="${n}" patternUnits="userSpaceOnUse"><g fill="none" stroke="${line}" stroke-width="2.200" stroke-linecap="round">${art}</g></pattern></defs><path d="${FRAME[d.win]}" fill="${d.color}"/><path d="${FRAME[d.win]}" fill="url(#${id})" stroke="${line}" stroke-width="6" stroke-linejoin="round"/></svg>`;
+}
+
 /* ---------- 地図。中国ではAppleマップを主に使う ---------- */
 const dest = x => [x.zh, x.addr].filter(Boolean).join(' ');
 const mapGo = (x, mode) => `https://maps.apple.com/directions?destination=${enc(dest(x))}&mode=${mode}`;
@@ -84,7 +106,8 @@ const keepX = root => root.querySelectorAll('.chips').forEach(e => { SX[rowKey(e
 const backX = root => root.querySelectorAll('.chips').forEach(e => { const k = rowKey(e), on = e.querySelector('[aria-pressed=true]'); if (k in SX) e.scrollLeft = SX[k]; else if (on && on.offsetLeft + on.offsetWidth > e.clientWidth) e.scrollLeft = on.offsetLeft - 60; });
 function render(keep) {
   const m = $('#main'), y = m.scrollTop, low = keep && S.tab === 'record' && m.scrollHeight - m.clientHeight - y < 60 && y > 0;
-  const d = dayOf(S.day) || D.days[0];
+  const d = dayOf(S.day) || D.days[0], st = document.documentElement.style;
+  st.setProperty('--day', d.color); st.setProperty('--dayink', d.ink); st.setProperty('--tint', d.tint);
   $('#bar').innerHTML = `${S.update ? '<div class="up"><b>新しい版があります</b><button class="btn small" data-a="update">入れ替える</button></div>' : ''}${standalone || viewer() ? '' : '<div class="warn"><span><b>記録はホーム画面のアプリで入れてください。</b>共有ボタンから「ホーム画面に追加」を選び、そのアイコンから開きます。ここで入れた記録は、そちらに移りません。</span></div>'}<div class="top"></div>`;
   keepX(m); m.innerHTML = VIEW[S.tab](d); backX(m);
   // 書きかけの欄は作り直さない。音声入力の途中でも切れない
@@ -103,9 +126,9 @@ const VIEW = {
       when = diff < 0 ? '時刻を過ぎています' : diff < 60 ? `${diff}分後` : `${Math.floor(diff / 60)}時間${diff % 60 ? diff % 60 + '分' : ''}後`;
     }
     const ni = next && info(next);
-    return `<div class="hero"><div class="c">${esc(d.city)}${isToday ? '　今日' : left > 0 && d === D.days[0] ? `　あと${left}日` : ''}</div><h1>${md(d.date)}</h1><div class="days">${D.days.map(x => `<button data-a="day" data-v="${x.date}" aria-label="${md(x.date)}"${x === d ? ' aria-current="date"' : ''}><small>${'日月火水木金土'[new Date(x.date + 'T00:00').getDay()]}</small><span>${+x.date.slice(8)}</span></button>`).join('')}</div></div>${wxLine(d)}
+    return `<div class="hero">${win(d, 'big')}<div class="c">${esc(d.city)}${isToday ? '　今日' : left > 0 && d === D.days[0] ? `　あと${left}日` : ''}</div><h1>${md(d.date)}</h1><div class="days">${D.days.map(x => `<button data-a="day" data-v="${x.date}" aria-label="${md(x.date)}"${x === d ? ' aria-current="date"' : ''}>${win(x)}<span>${+x.date.slice(8)}日</span></button>`).join('')}</div></div>${wxLine(d)}
 ${next ? `<section class="next"><div class="row"><span class="tag now">つぎ</span><b>${when}</b></div><div class="t">${next.time ? `<b>${esc(next.time)}</b>` : ''}<h2>${esc(ni.ja)}</h2></div>${next.note ? `<p class="sub">${esc(next.note)}</p>` : ''}${ni.addr || ni.zh ? `<div class="two"><button class="btn go" data-a="go" data-v="${next.id}">ここへ行く</button><button class="btn" data-a="addr" data-v="${next.id}">住所を見せる</button></div>` : ''}</section>` : `<section class="next"><h2>${l.length ? 'この日の予定はすべて済みました' : 'この日の予定はまだありません'}</h2><p>${l.length ? 'おつかれさまでした。' : '下の「＋」か、「行き先」のカードから足せます。'}</p></section>`}
-${l.length ? `<div class="pad"><h2>この日の順番</h2></div><ol class="grp">${l.map((x, i) => `<li><button class="item${x.done ? ' done' : ''}" data-a="item" data-v="${x.id}"><span class="n">${x.done ? '✓' : i + 1}</span><span>${esc(x.time || '')}</span><strong>${esc(info(x).ja)}</strong>${x.done ? '<span class="sub">済み</span>' : x === next ? '<span class="tag now">つぎ</span>' : x.tag ? `<span class="tag un">${esc(x.tag)}</span>` : '<span></span>'}</button></li>`).join('')}</ol>` : ''}
+${l.length ? `<div class="pad"><h2>この日の順番</h2></div><ol>${l.map((x, i) => `<li><button class="item${x.done ? ' done' : ''}" data-a="item" data-v="${x.id}"><span class="n">${x.done ? '✓' : i + 1}</span><span>${esc(x.time || '')}</span><strong>${esc(info(x).ja)}</strong>${x.done ? '<span class="sub">済み</span>' : x === next ? '<span class="tag now">つぎ</span>' : x.tag ? `<span class="tag un">${esc(x.tag)}</span>` : '<span></span>'}</button></li>`).join('')}</ol>` : ''}
 ${d.rain ? `<div class="pad"><h2>雨の日、疲れた日は</h2><p>${esc(d.rain)}</p><button class="btn small" data-a="rainy" style="margin-top:10px">屋内の行き先を見る</button></div>` : ''}`;
   },
   places() {
@@ -114,24 +137,24 @@ ${d.rain ? `<div class="pad"><h2>雨の日、疲れた日は</h2><p>${esc(d.rain
     const cities = chips('city', [['', 'すべての街'], ...uniq('city')], S.city), types = chips('type', [['', 'すべての種類'], ...uniq('type')], S.type);
     const rest = `${chips('pday', [['', 'いつでも'], ...D.days.map(d => [d.date, +d.date.slice(8) + '日'])], S.pday)}${chips('show', [['', 'すべて'], ...Object.entries(SHOW)], S.show)}`;
     if (S.view === 'map') return `<div class="mapv">${top}${cities}${types}${S.pday || S.show ? `<div class="fl">絞り込み中: ${[S.pday && md(S.pday), S.show && SHOW[S.show]].filter(Boolean).join('、')}<button data-a="unfilter">やめる</button></div>` : ''}<div class="mapbox"><canvas id="map" role="img" aria-label="行き先の地図"></canvas><div class="mapb"><button data-a="mzoom" data-v="1.6" aria-label="大きくする">＋</button><button data-a="mzoom" data-v="0.625" aria-label="小さくする">－</button><button data-a="mall">全部</button>${S.me ? '<button data-a="mnear">近く</button>' : ''}</div><div id="mapcard"></div><small class="osm">© OpenStreetMap contributors</small></div></div>`;
-    return `<h1 class="lt">行き先</h1>${top}${cities}${types}${rest}${S.me ? `<div class="near">${legend()}<p class="sub">${!far() ? '現在地から近い順。まっすぐの距離なので、歩く道のりはもっと長くなります。' : 'いまは旅先から離れているので、色は付きません。'}</p></div>` : '<p class="pad sub near0">下の「現在地と比べる」を押すと、近い順に並び、色で近さが分かります。</p>'}
-<div class="pad row ed" style="flex-wrap:wrap;padding-top:0"><button class="btn small" data-a="tidy" aria-pressed="${!!S.tidy}">${S.tidy ? '整理を終わる' : 'いらない行き先を消す'}</button>${gonePlaces().length ? `<button class="btn small" data-a="placegone">消した行き先（${gonePlaces().length}）</button>` : ''}</div>${l.length ? '<div class="grp">' : ''}${l.map(p => { const m = distTo(p), t = tier(m); return (S.tidy && !p.mark ? `<div class="tidy"><button data-a="placedel" data-v="${p.id}" aria-label="${esc(p.ja)}を消す">消す</button>` : '<div>') + `<button class="place${t ? ' t' + t : ''}" data-a="place" data-v="${p.id}"><span class="row"><h3>${esc(p.ja)}</h3><span class="tag">${esc(p.city || '')} ${esc(p.type || '')}</span></span>${m === null ? (S.me ? '<span class="dist">位置が分からない場所</span>' : '') : `<span class="dist">${dtext(m)}${posOf(p).rough ? '（おおよそ）' : ''}</span>`}<span lang="zh-Hans">${esc(p.zh)}</span><br><span class="sub">${esc(p.hours || p.note || '')}</span>${p.near ? `<br><b>${esc(p.near)}</b>` : ''}${p.rec ? '<br><span class="recby">在住の日本人のおすすめ</span>' : ''}${U.pnotes[p.id] ? `<br><span class="mine">${esc(U.pnotes[p.id])}</span>` : ''}</button></div>`; }).join('') + (l.length ? '</div>' : '') || '<p class="pad">この条件の行き先はありません。上のボタンで条件を戻してください。</p>'}`;
+    return `${top}${cities}${types}${rest}${S.me ? `<div class="near">${legend()}<p class="sub">${!far() ? '現在地から近い順。まっすぐの距離なので、歩く道のりはもっと長くなります。' : 'いまは旅先から離れているので、色は付きません。'}</p></div>` : '<p class="pad sub near0">下の「現在地と比べる」を押すと、近い順に並び、色で近さが分かります。</p>'}
+<div class="pad row ed" style="flex-wrap:wrap;padding-top:0"><button class="btn small" data-a="tidy" aria-pressed="${!!S.tidy}">${S.tidy ? '整理を終わる' : 'いらない行き先を消す'}</button>${gonePlaces().length ? `<button class="btn small" data-a="placegone">消した行き先（${gonePlaces().length}）</button>` : ''}</div>${l.map(p => { const m = distTo(p), t = tier(m); return (S.tidy && !p.mark ? `<div class="tidy"><button data-a="placedel" data-v="${p.id}" aria-label="${esc(p.ja)}を消す">消す</button>` : '<div>') + `<button class="place${t ? ' t' + t : ''}" data-a="place" data-v="${p.id}"><span class="row"><h3>${esc(p.ja)}</h3><span class="tag">${esc(p.city || '')} ${esc(p.type || '')}</span></span>${m === null ? (S.me ? '<span class="dist">位置が分からない場所</span>' : '') : `<span class="dist">${dtext(m)}${posOf(p).rough ? '（おおよそ）' : ''}</span>`}<span lang="zh-Hans">${esc(p.zh)}</span><br><span class="sub">${esc(p.hours || p.note || '')}</span>${p.near ? `<br><b>${esc(p.near)}</b>` : ''}${p.rec ? '<br><span class="recby">在住の日本人のおすすめ</span>' : ''}${U.pnotes[p.id] ? `<br><span class="mine">${esc(U.pnotes[p.id])}</span>` : ''}</button></div>`; }).join('') || '<p class="pad">この条件の行き先はありません。上のボタンで条件を戻してください。</p>'}`;
   },
   words() {
     const l = D.phrases.filter(p => p.cat === S.wcat), w = l.find(p => p.id === S.word) || l[0];
-    return `<h1 class="lt">ことば</h1>${chips('wcat', [...new Set(D.phrases.map(p => p.cat))].map(c => [c, c]), S.wcat)}<section class="word"><b>${esc(w.ja)}</b><div class="z" lang="zh-Hans">${esc(w.zh)}</div><div>${esc(w.py)}</div><div class="two">${voice() ? `<button class="btn snd" data-a="say" data-v="${w.id}">音を出す</button>` : ''}<button class="btn" data-a="big" data-v="${w.id}">画面いっぱいに</button></div></section><div class="grp">${l.filter(p => p !== w).map(p => `<button class="wl" data-a="word" data-v="${p.id}"><span class="z" lang="zh-Hans">${esc(p.zh)}</span><span class="sub">${esc(p.ja)}</span></button>`).join('')}</div>`;
+    return `${chips('wcat', [...new Set(D.phrases.map(p => p.cat))].map(c => [c, c]), S.wcat)}<section class="word"><b>${esc(w.ja)}</b><div class="z" lang="zh-Hans">${esc(w.zh)}</div><div>${esc(w.py)}</div><div class="two">${voice() ? `<button class="btn snd" data-a="say" data-v="${w.id}">音を出す</button>` : ''}<button class="btn" data-a="big" data-v="${w.id}">画面いっぱいに</button></div></section>${l.filter(p => p !== w).map(p => `<button class="wl" data-a="word" data-v="${p.id}"><span class="z" lang="zh-Hans">${esc(p.zh)}</span><span class="sub">${esc(p.ja)}</span></button>`).join('')}`;
   },
   ready() {
     const bk = b => { const n = U.notes[b.id] || {}; return `<div class="card"><h3>${esc(b.title)}</h3>${(b.lines || []).map(t => `<p>${esc(t)}</p>`).join('')}${b.zh || b.addr ? `<p lang="zh-Hans">${esc(b.zh || '')}<br>${esc(b.addr || '')}</p>` : ''}${n.no ? `<p><span class="sub">予約番号</span> <b>${esc(n.no)}</b></p>` : ''}${n.memo ? `<p>${esc(n.memo)}</p>` : ''}<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn small" data-a="bkedit" data-v="${b.id}">${n.no ? '書き直す' : '予約番号を入れる'}</button>${b.addr ? `<button class="btn small" data-a="bkaddr" data-v="${b.id}">住所を見せる</button>` : ''}</div></div>`; };
-    return `<h1 class="lt">準備</h1><div class="sec"><h2>円への換算</h2></div><div class="card"><p>1元 = ${rate()}円　<span class="sub">${esc(rateNow().date)}に確認。${esc(rateNow().src)}</span></p><div class="row" style="align-items:end"><label class="f" style="flex:1">人民元<input id="cc" inputmode="decimal" placeholder="例 100"></label><label class="f" style="flex:1">日本円<input id="cj" inputmode="decimal" placeholder="例 3000"></label></div><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn small" data-a="rate">レートを書き換える</button>${U.rate ? '<button class="btn small" data-a="rateauto">自動の値に戻す</button>' : ''}</div>${U.net.fx ? '<p class="sub" style="margin-top:8px"><a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></p>' : ''}</div>
-<div class="sec"><h2>天気と為替</h2></div><div class="card"><p>${esc(netText())}</p><p class="sub">電波があるとき、アプリを開くと自動で取ります。送るのは街の位置だけで、予定や記録は送りません。</p><button class="btn small" data-a="net" style="margin-top:8px">いま取り直す</button></div>${syncBox()}
+    return `<div class="sec"><h2>円への換算</h2><p>1元 = ${rate()}円　<span class="sub">${esc(rateNow().date)}に確認。${esc(rateNow().src)}</span></p><div class="row" style="align-items:end"><label class="f" style="flex:1">人民元<input id="cc" inputmode="decimal" placeholder="例 100"></label><label class="f" style="flex:1">日本円<input id="cj" inputmode="decimal" placeholder="例 3000"></label></div><div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn small" data-a="rate">レートを書き換える</button>${U.rate ? '<button class="btn small" data-a="rateauto">自動の値に戻す</button>' : ''}</div>${U.net.fx ? '<p class="sub" style="margin-top:8px"><a href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></p>' : ''}</div>
+<div class="sec"><h2>天気と為替</h2><p>${esc(netText())}</p><p class="sub">電波があるとき、アプリを開くと自動で取ります。送るのは街の位置だけで、予定や記録は送りません。</p><button class="btn small" data-a="net" style="margin-top:8px">いま取り直す</button></div>${syncBox()}
 ${D.notices.map(n => `<div class="next"><h2>${esc(n.title)}</h2><p>${esc(n.text)}</p><p class="sub">${n.src.map(srcLink).join('　')}</p></div>`).join('')}
 <div class="sec"><h2>困ったときの連絡先</h2></div>${D.emergency.map(([n, t, s, main]) => `<div class="card row${main ? ' main' : ''}" style="justify-content:space-between"><span><b>${esc(n)}</b><br><span class="sub">${esc(s)}</span></span><a class="btn small" href="tel:${esc(t.replace(/[^+\d]/g, ''))}">${esc(t)}</a></div>`).join('')}
 <div class="sec"><h2>予約</h2></div>${bookings().map(bk).join('')}<div class="card"><button class="btn small" data-a="bknew">予約を足す</button></div>
-${D.lists.map(l => `<div class="sec"><h2>${esc(l.title)}</h2></div><div class="grp">${l.items.map(([id, t]) => `<label class="chk"><input type="checkbox" data-c="${id}"${U.checks[id] ? ' checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`).join('')}
+${D.lists.map(l => `<div class="sec"><h2>${esc(l.title)}</h2></div>${l.items.map(([id, t]) => `<label class="chk"><input type="checkbox" data-c="${id}"${U.checks[id] ? ' checked' : ''}><span>${esc(t)}</span></label>`).join('')}`).join('')}
 ${(D.tips || []).map(g => `<div class="sec"><h2>${esc(g.title)}</h2></div>${g.items.map(t => `<div class="card"><h3>${esc(t.t)}</h3><p>${esc(t.x)}</p><p class="sub" style="margin-top:6px"><span class="tag ${t.src.official ? 'ok' : 'un'}">${t.src.official ? '公式' : '非公式'}</span> ${srcLink(t.src)}</p></div>`).join('')}`).join('')}
-<div class="sec"><h2>書き出しと受け取り</h2></div><div class="card"><p class="sub">記録と写真を1つのファイルにします。帰国後、2人分を1つにまとめるときに使います。予約番号は入りません。</p><div class="stack"><button class="btn save" data-a="exp">記録を書き出す</button><button class="btn" data-a="exp2">予定と予約をもう1台へ渡す</button><label class="btn pick">ファイルを受け取る<input type="file" id="imp"></label></div></div>
-<div class="sec"><h2>このアプリ</h2></div><div class="card"><p id="offl">${esc(S.offline || '')}</p><p class="sub">版 ${esc(D.version)}</p></div>${picks()}`;
+<div class="sec"><h2>書き出しと受け取り</h2><p class="sub">記録と写真を1つのファイルにします。帰国後、2人分を1つにまとめるときに使います。予約番号は入りません。</p><div class="stack"><button class="btn save" data-a="exp">記録を書き出す</button><button class="btn" data-a="exp2">予定と予約をもう1台へ渡す</button><label class="btn pick">ファイルを受け取る<input type="file" id="imp"></label></div></div>
+<div class="sec"><h2>このアプリ</h2><p id="offl">${esc(S.offline || '')}</p><p class="sub">版 ${esc(D.version)}</p></div>${picks()}`;
   }
 };
 const cam = (cls, text) => `<label class="btn save ed ${cls}"${text ? '' : ' aria-label="写真を撮る"'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON.record}</svg>${text}<input type="file" id="fshoot" accept="image/*" capture="environment"></label>`;
@@ -194,7 +217,7 @@ const MARK = {
   sz: ['#5b2a9d', '蘇州駅', 'M0 -10V-7M-5 -4L0 -7L5 -4M-3.500 -4V0M3.500 -4V0M-8 1L-5 0H5L8 1M-5 1V8M5 1V8M-9 8H9M0 8V4']
 };
 const mx = lo => lo / 360, my = la => (1 - Math.asinh(Math.tan(la * Math.PI / 180)) / Math.PI) / 2;
-const TC = ['#48484a', '#1d7a36', '#0068d9', '#b84a00'];
+const TC = ['#10231f', '#0b6b57', '#1c6fd0', '#b05a00'];
 function mapFit(pts, c) {
   const xs = pts.map(p => mx(p[1])), ys = pts.map(p => my(p[0])), a = Math.min(...xs), b = Math.max(...xs), t = Math.min(...ys), u = Math.max(...ys);
   M = { x: (a + b) / 2, y: (t + u) / 2, k: Math.min((c.clientWidth - 150) / Math.max(b - a, 2e-5), (c.clientHeight - 90) / Math.max(u - t, 2e-5)) };
@@ -236,15 +259,15 @@ function mapDraw() {
   const c = $('#map'); if (!c || !M) return;
   const w = c.clientWidth, h = c.clientHeight, r = Math.min(3, devicePixelRatio || 1), g = c.getContext('2d');
   if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
-  g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#f3f1ec'; g.fillRect(0, 0, w, h);
+  g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#f4f6f1'; g.fillRect(0, 0, w, h);
   const X = lo => (mx(lo) - M.x) * M.k + w / 2, Y = la => (my(la) - M.y) * M.k + h / 2, ppm = M.k / 40075016 / Math.cos(31.25 * Math.PI / 180);
   const line = l => { g.beginPath(); for (let i = 0; i < l.length; i += 2) g[i ? 'lineTo' : 'moveTo'](X(l[i + 1]), Y(l[i])); g.stroke(); };
   const box = [], free = (x, y, a, b) => { if (x < 2 || y < 2 || x + a > w - 2 || y + b > h - 2 || box.some(q => x < q[0] + q[2] && x + a > q[0] && y < q[1] + q[3] && y + b > q[1])) return false; box.push([x, y, a, b]); return true; };
   const text = (t, x, y, col, font, force) => { g.font = font; const a = g.measureText(t).width; if (!force && !free(x, y - 11, a + 2, 15)) return false; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.95)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); return true; };
-  const F = '-apple-system,"Hiragino Sans","Noto Sans JP","PingFang SC",sans-serif';
-  g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#a6d5f2';
+  const F = '"Hiragino Sans","Noto Sans JP","PingFang SC",sans-serif';
+  g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#b9dcea';
   for (const v of D.map.water) { g.lineWidth = Math.max(2, v.w * ppm); v.l.forEach(line); }
-  for (const pass of [0, 1]) for (const v of D.map.roads) { g.strokeStyle = pass ? '#ffffff' : '#dcd8d0'; g.lineWidth = Math.max(pass ? 1 : 2, Math.min(9, 14 * ppm) + (pass ? 0 : 2)); v.l.forEach(line); }
+  for (const pass of [0, 1]) for (const v of D.map.roads) { g.strokeStyle = pass ? '#ffffff' : '#c9d2cc'; g.lineWidth = Math.max(pass ? 1 : 2, Math.min(9, 14 * ppm) + (pass ? 0 : 2)); v.l.forEach(line); }
   if (S.me) {
     const x = X(S.me.at[1]), y = Y(S.me.at[0]);
     g.setLineDash([6, 6]); g.lineWidth = 1.5; [500, 1000, 2000].forEach((m, i) => { g.strokeStyle = TC[i + 1]; g.beginPath(); g.arc(x, y, m * ppm, 0, 7); g.stroke(); }); g.setLineDash([]);
@@ -275,9 +298,9 @@ function mapDraw() {
     g.save(); g.translate(o.x, o.y); g.lineWidth = 2.2; g.stroke(new Path2D(art)); g.restore();
     text(name, ...o.label, col, '700 13px ' + F, true);
   }
-  if (S.me) { const x = X(S.me.at[1]), y = Y(S.me.at[0]); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = '#007aff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); text('現在地', x - 18, y - 15, '#0056b8', '700 13px ' + F, true); }
+  if (S.me) { const x = X(S.me.at[1]), y = Y(S.me.at[0]); g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = '#e0245e'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); text('現在地', x - 18, y - 15, '#b3123f', '700 13px ' + F, true); }
   const len = [100, 200, 500, 1000, 2000, 5000, 10000, 20000].find(m => m * ppm > 50) || 20000, sx = 12, sy = h - 26;
-  g.lineWidth = 2; g.strokeStyle = '#48484a'; g.beginPath(); g.moveTo(sx, sy - 5); g.lineTo(sx, sy); g.lineTo(sx + len * ppm, sy); g.lineTo(sx + len * ppm, sy - 5); g.stroke(); text(len < 1000 ? len + 'm' : len / 1000 + 'km', sx + 4, sy - 6, '#48484a', '700 12px ' + F, true);
+  g.lineWidth = 2; g.strokeStyle = '#10231f'; g.beginPath(); g.moveTo(sx, sy - 5); g.lineTo(sx, sy); g.lineTo(sx + len * ppm, sy); g.lineTo(sx + len * ppm, sy - 5); g.stroke(); text(len < 1000 ? len + 'm' : len / 1000 + 'km', sx + 4, sy - 6, '#10231f', '700 12px ' + F, true);
 }
 addEventListener('resize', () => mapDraw());
 
