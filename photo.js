@@ -25,7 +25,7 @@ function readExif(b) {
     const v = new DataView(b, a.t, a.len), le = v.getUint16(0) === 0x4949, i0 = ifd(v, v.getUint32(4, le), le), get = (l, t) => l.find(e => e.tag === t), out = {};
     const str = e => { let s = ''; const o = e.n > 4 ? val32(e, le) : -1; for (let i = 0; i < e.n - 1; i++) s += String.fromCharCode(o < 0 ? e.raw[i] : v.getUint8(o + i)); return s; };
     const x = get(i0, 0x8769), g = get(i0, 0x8825);
-    if (x) { const d = get(ifd(v, val32(x, le), le), 0x9003); if (d) { const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(str(d)); if (m) { out.date = `${m[1]}-${m[2]}-${m[3]}`; out.hm = `${m[4]}:${m[5]}`; } } }
+    if (x) { const l = ifd(v, val32(x, le), le), d = get(l, 0x9003), u = get(l, 0x9291); if (d) { const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)(?::(\d\d))?/.exec(str(d)); if (m) { out.date = `${m[1]}-${m[2]}-${m[3]}`; out.hm = `${m[4]}:${m[5]}`; out.s = (m[6] || '00') + '.' + (u ? str(u).replace(/\D/g, '') : '').padEnd(3, '0').slice(0, 3); } } }
     if (g) { const l = ifd(v, val32(g, le), le), deg = t => { const e = get(l, t); if (!e || e.n !== 3) return NaN; const o = val32(e, le); return [0, 1, 2].reduce((s, i) => s + v.getUint32(o + i * 8, le) / v.getUint32(o + i * 8 + 4, le) / 60 ** i, 0); }, la = deg(2), lo = deg(4); if (isFinite(la) && isFinite(lo)) out.at = [la * (get(l, 1)?.raw[0] === 83 ? -1 : 1), lo * (get(l, 3)?.raw[0] === 87 ? -1 : 1)]; }
     return out;
   } catch (e) { return {}; }
@@ -78,7 +78,7 @@ async function small(file, max, q) {
   } finally { URL.revokeObjectURL(url); }
 }
 async function addPhoto(file) {
-  const id = uid('ph'), data = await small(file, 1600, .82), thumb = await small(new Blob([data], { type: 'image/jpeg' }), 400, .75);
+  const id = uid(viewer() ? 'w_ph' : 'ph'), data = await small(file, 1600, .82), thumb = await small(new Blob([data], { type: 'image/jpeg' }), 400, .75);
   await put('photos', { id, data, thumb }); return id;
 }
 
@@ -86,52 +86,45 @@ async function addPhoto(file) {
 const hmNow = (d = new Date()) => pad(d.getHours()) + ':' + pad(d.getMinutes());
 const short = s => String(s || '').replace(/（.*$/, '');
 const nearest = at => places().map(p => [posOf(p) ? meters(at, posOf(p).at) : Infinity, p]).sort((a, b) => a[0] - b[0]);
-function guess(at, date, hm) {
-  if (at) { const [m, p] = nearest(at)[0] || []; if (m <= 400) return p.id; return ''; }
-  const l = plan(date).filter(x => x.place && place(x.place) && /^\d/.test(x.time || '') && x.time.padStart(5, '0') <= hm); return l.length ? l[l.length - 1].place : '';
-}
+function guess(at, date, hm) { return auto(cands(date, hm, nearby(at))); }
 
 const gone = p => { if (!Y) return; if (Y.up[p]) Y.delp = [...(Y.delp || []), p]; Y.roll = (Y.roll || []).filter(x => x !== p); saveY(); };
 /* ---------- 普通のカメラで撮った写真をまとめて足す。撮った時刻と場所で分ける ---------- */
 async function pickMany(files) {
   toast(`${files.length}枚を入れています。`); const l = []; let bad = 0;
-  for (const f of files) try { const m = readExif(await f.arrayBuffer()), id = await addPhoto(f), date = m.date || today(), hm = m.hm || hmNow(); l.push({ id, date, hm, pid: guess(m.at, date, hm), known: !!m.date, at: !!m.at }); } catch (e) { console.error(e); bad++; }
-  l.sort((a, b) => (a.date + a.hm).localeCompare(b.date + b.hm)); const out = [], mins = x => +x.hm.slice(0, 2) * 60 + +x.hm.slice(3);
+  for (const f of files) try { const m = readExif(await f.arrayBuffer()), id = await addPhoto(f), w = viewer() && m.date ? clock(new Date(`${m.date}T${m.hm}:00`)) : m.date ? m : clock(), { date, hm } = w; l.push({ id, date, hm, pid: viewer() ? '' : S.pick && !m.at ? cur().v : guess(m.at, date, hm), near: viewer() ? [] : nearby(m.at), known: !!m.date, at: viewer() || !!m.at, pt: `${date}T${hm}:${m.s || '00.000'}`, name: f.name || '' }); } catch (e) { console.error(e); bad++; }
+  l.sort((a, b) => a.pt.localeCompare(b.pt) || a.name.localeCompare(b.name, 'en', { numeric: true })); /* 選んだ順ではなく、撮った順 */ const out = [], mins = x => +x.hm.slice(0, 2) * 60 + +x.hm.slice(3);
   for (const x of l) { const g = out[out.length - 1], z = g && g[g.length - 1]; if (z && z.date === x.date && z.pid === x.pid && mins(x) - mins(z) <= 30) g.push(x); else out.push([x]); }
-  for (const g of out) await saveRec({ id: uid('r'), kind: '写真', cat: 'その他', date: g[0].date, hm: g[0].hm, title: '', amount: '', place: '', pid: g[0].pid, memo: '', photos: g.map(x => x.id), at: new Date().toISOString(), who: AU ? AU.who : '' });
-  S.tab = 'record'; S.rec = 'all'; if (l.length) S.rday = l.every(x => x.date === l[0].date) ? l[0].date : ''; render();
-  toast(`${l.length}枚を入れました。${l.some(x => !x.known) ? '撮った時刻が分からない写真は、いまの時刻にしました。' : ''}${l.some(x => !x.at) ? `${l.filter(x => !x.at).length}枚は場所の情報がなく、訪問地は予定から推測しました。` : ''}${bad ? `${bad}枚は読めませんでした。` : ''}`);
+  for (const g of out) await saveRec({ ...setKey({ id: myId(), kind: '写真', cat: 'その他', date: g[0].date, hm: g[0].hm, title: '', amount: '', memo: '', near: g[0].near, pt: Object.fromEntries(g.map(x => [x.id, x.pt])) }, g[0].pid), photos: g.map(x => x.id), at: new Date().toISOString(), who: AU ? AU.who : '' });
+  S.tab = 'record'; S.rec = 'all'; if (l.length) S.rday = l.every(x => x.date === l[0].date) ? l[0].date : ''; S.end = true; render();
+  toast(`${l.length}枚を入れました。${l.some(x => !x.known) ? '撮った時刻が分からない写真は、いまの時刻にしました。' : ''}${l.some(x => !x.at) ? `${l.filter(x => !x.at).length}枚は場所の情報がなく、訪問地は予定から推測しました。違うときは「場所を直す」で選べます。` : ''}${bad ? `${bad}枚は読めませんでした。` : ''}`);
 }
 
 /* ---------- その場で撮る ---------- */
 let denied = false;
 const locate1 = async () => { if (navigator.geolocation) try { const q = await ask({ enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }); denied = false; return q; } catch (e) { denied = e.code === 1; } return null; };
-async function shoot(file, into) {
-  const when = new Date(), date = today(), hm = hmNow(when), buf = await file.arrayBuffer(), jpg = !!exifAt(buf);
+async function shoot(file) {
+  const when = new Date(), { date, hm } = clock(when), text = (S.q || '').trim() ? qread() : {}, chosen = S.pick && cur().v, first = cur().v, buf = await file.arrayBuffer(), jpg = !!exifAt(buf);
+  if (text.memo || text.title) qclear();
   toast('写真を残しています。');
   const id = await addPhoto(file);
   // 位置を待たずに先に残す
   const keep = (b, pos) => put('photos', { id: 'o_' + id, data: b, pos: !!pos, when: when.getTime(), type: jpg ? 'image/jpeg' : file.type || 'image/jpeg' });
   await keep(jpg ? writeExif(buf, when, null) : buf); Y.roll = [...(Y.roll || []), id]; await saveY();
-  let r = into && R.find(x => x.id === into && !x.deleted);
-  if (r) { if (F && F.id === r.id) readForm(); r = { ...r, ...(F && F.id === r.id ? F : {}) }; r.photos = [...r.photos, id]; }
-  else r = { id: uid('r'), kind: '写真', cat: 'その他', date, hm, title: '', amount: '', place: '', pid: '', memo: '', photos: [id], at: when.toISOString(), who: AU ? AU.who : '' };
-  r.pid ||= guess(null, date, hm); await saveRec(r); quick(r); toast('写真を残しました。');
+  const r = setKey({ id: uid('r'), kind: '写真', cat: 'その他', date, hm, title: '', amount: '', memo: '', ...text, photos: [id], pt: { [id]: `${date}T${hm}:${pad(when.getSeconds())}.${String(when.getMilliseconds()).padStart(3, '0')}` }, at: when.toISOString(), who: AU ? AU.who : '' }, first);
+  await saveRec(r); S.tab = 'record'; S.rec = 'all'; if (S.rday) S.rday = date; S.end = true; render();
+  const say = v => toast(v ? `写真を「${keyName(v)}」に残しました。` : '写真を残しました。', () => where([r.id]), '場所を直す'); say(first);
   prepared = null; gen++;
   const wait = locating = locate1(); const q = await wait; if (!q) { if (locating === wait) locating = null; return; }
-  const pos = { at: [q.coords.latitude, q.coords.longitude], acc: q.coords.accuracy };
+  gotMe(q); const pos = { at: S.me.at, acc: S.me.acc };
   if (jpg && (Y.roll || []).includes(id)) await keep(writeExif(buf, when, pos), pos); prepared = null; gen++;
   if (locating === wait) locating = null;
-  if (into) return;
-  const now = R.find(x => x.id === r.id); if (!now || now.deleted || (F && F.id === r.id && F.touched)) return;
-  const pid = guess(pos.at, date, hm); near = nearest(pos.at).filter(x => x[0] <= 2000).slice(0, 8).map(x => x[1].id);
-  if (F && F.id === r.id && sheetName === 'form') { readForm(); F.pid = pid; $('#fpid').innerHTML = spots().map(([k, t]) => `<option value="${esc(k)}"${k === pid ? ' selected' : ''}>${esc(t)}</option>`).join(''); await saveRec({ ...now, ...strip(F) }); } // 書いている途中の欄には触らない
-  else if (now.pid !== pid) { await saveRec({ ...now, pid }); refresh(); }
+  const now = R.find(x => x.id === r.id); if (!now || now.deleted) return;
+  const n = { ...now, near: nearby(pos.at) }, v = chosen || spotKey(now) !== first ? spotKey(now) : auto(cands(date, hm, n.near, [r.id])) || first;
+  await saveRec(setKey(n, v)); if (v !== first) say(v); refresh();
 }
-let near = [];
-const strip = f => { const { isNew, quick, touched, ...r } = f; return r; };
 async function saveRec(r) { r.updated = new Date().toISOString(); await put('records', r); const i = R.findIndex(x => x.id === r.id); if (i < 0) R.push(r); else R[i] = r; changed(); }
-function quick(r) { F = { ...JSON.parse(JSON.stringify(r)), quick: true }; form(); }
+const strip = f => { const { isNew, ...r } = f; return r; };
 
 /* ---------- カメラロールへまとめて渡す ---------- */
 let prepared = null, given = null, locating = null, gen = 0;
@@ -147,49 +140,42 @@ async function roll() {
   const p = prepared && prepared.key === rollN() ? prepared : await prepare(); if (!p.files.length) { await saveY(); return render(true); }
   if (!navigator.canShare || !navigator.canShare({ files: p.files })) return toast('このiPhoneでは、まとめて渡せませんでした。');
   try { await navigator.share({ files: p.files }); } catch (e) { if (e.name === 'AbortError') return; return toast(e.name === 'NotAllowedError' ? '用意ができました。もう一度押してください。' : '共有の画面を開けませんでした。'); }
-  given = p; if (F && sheetName === 'form') await flush();
+  given = p;
   sheet('カメラロールに入りましたか', `<p>${p.files.length}枚を渡しました。写真アプリに入っていれば「入った」を押してください。アプリの中の写真は、どちらでも残ります。</p><p class="sub">撮った場所を書き足して渡した写真: ${p.withPos}枚（${p.files.length}枚のうち）${p.withPos < p.files.length ? `<br>${denied ? '現在地が許可されていません。iPhoneの「設定」→「プライバシーとセキュリティ」→「位置情報サービス」→「SafariのWebサイト」で許可してください。' : '残りは、現在地が分からなかった写真です。'}` : ''}</p>`, `<div class="two"><button class="btn" data-a="close">まだ</button><button class="btn save" data-a="rolled">入った</button></div>`);
 }
 async function rolled() { const p = given; if (p) { for (const id of p.ids) await del('photos', 'o_' + id); Y.roll = (Y.roll || []).filter(x => !p.ids.includes(x)); await saveY(); } prepared = given = null; gen++; close(); render(true); toast(rollN() ? `残り${rollN()}枚です。もう一度まとめて保存してください。` : 'カメラロールへの保存が終わりました。'); }
-async function flush() { if (F && F.quick) { readForm(); const now = R.find(x => x.id === F.id); if (now && !now.deleted) await saveRec({ ...now, ...strip(F) }); F = null; noDraft(); } }
 
 /* ---------- 旅の記録: 日付、訪問地、時刻の順 ---------- */
 const hmOf = r => { if (r.hm) return r.hm; const d = new Date(r.at); return isNaN(d) ? '' : d.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: r.date >= '2026-12-28' && r.date <= '2027-01-01' ? 'Asia/Shanghai' : 'Asia/Tokyo' }); };
 const spot = r => (r.pid && place(r.pid)) || (r.place && places().find(p => p.ja === r.place)) || null;
 const spotName = r => { const p = spot(r); return p ? short(p.ja) : r.place || ''; };
 const line = l => l.slice().sort((a, b) => (a.date + hmOf(a) + a.at).localeCompare(b.date + hmOf(b) + b.at));
-const tile = (p, r) => `<button class="tl" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}" data-thumb="1" alt=""></button>`;
-function flow(l) {
-  let out = '', tiles = ''; const cut = () => { if (tiles) out += `<div class="tls">${tiles}</div>`; tiles = ''; };
-  for (const r of l) {
-    if (r.title || r.memo || +r.amount || !r.photos.length) { cut(); out += `<button class="ev" data-a="recopen" data-v="${r.id}"><span class="sub">${esc(hmOf(r))}　${esc(r.kind)}${r.who ? '　' + esc(r.who) : ''}${r.priv ? '　自分だけ' : ''}</span>${r.title ? `<b>${esc(r.title)}</b>` : ''}${+r.amount ? `<span>${cny(r.amount)}　約${yen(r.amount)}</span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}</button>`; }
-    tiles += r.photos.map(p => tile(p, r)).join(''); if (r.title || r.memo) cut();
-  }
-  cut(); return out;
-}
 let pvl = [];
-function story(l) {
-  l = line(l); let out = '', day = '', i = 0; pvl = l.flatMap(r => r.photos.map(p => [p, r.id]));
-  while (i < l.length) {
-    const r = l[i]; if (r.date !== day) { day = r.date; const d = dayOf(day); out += `<div class="sday"${d ? ` style="--c:${d.color}"` : ''}><b>${md(day)}</b>${d ? `<span>${esc(d.city)}</span>` : ''}</div>`; }
-    const n = spotName(r), p = spot(r); let j = i; while (j < l.length && l[j].date === day && spotName(l[j]) === n) j++;
-    out += `<section class="sp"><h3>${esc(hmOf(r))}　${p ? `<button data-a="place" data-v="${p.id}">${esc(n)}</button>` : esc(n || '移動中など')}</h3>${flow(l.slice(i, j))}</section>`; i = j;
-  }
-  return out;
-}
-const visits = id => { const l = line(recs().filter(r => spot(r)?.id === id)); if (!l.length) return ''; pvl = l.flatMap(r => r.photos.map(p => [p, r.id])); return `<div class="recbox"><b>ここでの記録</b>${flow(l)}</div>`; };
 
 /* ---------- 画面いっぱいで見る。横に送れる ---------- */
 function pvopen(id) {
   if (!pvl.some(x => x[0] === id)) { const r = R.find(x => x.photos.includes(id)); pvl = r ? r.photos.map(p => [p, r.id]) : []; }
   const v = $('#pv'), i = pvl.findIndex(x => x[0] === id); if (i < 0) return;
-  v.innerHTML = `<div class="pvs">${pvl.map(() => '<div><img alt=""><p hidden>写真はまだ届いていません。</p></div>').join('')}</div><div class="pvc"></div><button class="pvx" data-a="pvclose">閉じる</button>`;
+  v.innerHTML = `<div class="pvs">${pvl.map(() => '<div><img alt=""><p hidden>写真はまだ届いていません。</p></div>').join('')}</div><div class="pvc"></div><div class="pva"></div>`;
   v.hidden = false; const s = v.firstChild; s.scrollLeft = i * s.clientWidth;
   let cur = -1; const see = () => {
     const k = Math.max(0, Math.min(pvl.length - 1, Math.round(s.scrollLeft / s.clientWidth))); if (k === cur) return; cur = k;
     [...s.children].forEach((c, n) => { const g = c.firstChild, id = pvl[n][0]; if (Math.abs(n - k) <= 1) { if (!g.src) photoURL(id).then(u => { if (u) { g.src = u; c.lastChild.hidden = true; } else c.lastChild.hidden = false; }).catch(() => {}); } else if (Math.abs(n - k) > 3 && g.src) { g.removeAttribute('src'); drop(id); } });
-    const r = R.find(x => x.id === pvl[k][1]); v.querySelector('.pvc').innerHTML = r ? `<b>${esc(hmOf(r))}　${esc(spotName(r))}</b><span>${md(r.date)}${r.who ? '　' + esc(r.who) : ''}　${k + 1}/${pvl.length}</span>${r.title ? `<span>${esc(r.title)}</span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}` : '';
+    const r = R.find(x => x.id === pvl[k][1]), my = r && canEdit(r); v.querySelector('.pva').innerHTML = `<button data-a="pvclose">閉じる</button><button data-a="talk" data-v="${pvl[k][0]}">コメント</button>${my ? `<button data-a="pvedit" data-v="${r.id}">書き直す</button><button data-a="phrm" data-v="${pvl[k][0]}">消す</button>` : ''}`; v.querySelector('.pvc').innerHTML = r ? `<b>${esc(hmOf(r))}　${esc(spotName(r))}</b><span>${md(r.date)}${r.who ? '　' + esc(r.who) : ''}　${k + 1}/${pvl.length}</span>${r.title ? `<span>${esc(r.title)}</span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}${talks(pvl[k][0]).map(x => `<span class="say ${WC[x.who] || 'wa'}"><span><i>${esc(x.who || '')}</i>${esc(x.memo)}</span></span>`).join('')}` : '';
   };
   s.addEventListener('scroll', see, { passive: true }); see();
 }
 const pvclose = () => { const v = $('#pv'); v.hidden = true; v.innerHTML = ''; for (const [p] of pvl) drop(p); fillPhotos(); };
+async function rmPhoto(id) {
+  const r = R.find(x => x.photos.includes(id) && !x.deleted); if (!r || !canEdit(r)) return; const old = JSON.parse(JSON.stringify(r)), n = { ...r, photos: r.photos.filter(p => p !== id) };
+  const none = !n.photos.length && !n.title && !n.memo && !+n.amount;
+  if (none) { r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); } else { if (n.kind === '写真' && !n.photos.length) n.kind = 'ひとこと'; gone(id); await saveRec(n); }
+  pvclose(); render(true);
+  toast('写真を消しました。', async () => { if (none) { delete r.deleted; await put('records', r); changed(); } else { Y.delp = (Y.delp || []).filter(p => p !== id); delete Y.up[id]; await saveRec(old); } });
+}
+// 消した記録は、「元に戻す」が消えたあとで写真ごと片づける
+async function purge(wait = 10000) {
+  const l = R.filter(x => x.deleted && Date.now() - x.deleted >= wait); if (!l.length) return;
+  for (const r of l) { for (const p of r.photos) { await del('photos', p); await del('photos', 'o_' + p); gone(p); } await del('records', r.id); }
+  R = R.filter(x => !l.includes(x)); if (wait) sync();
+}

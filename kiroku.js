@@ -1,0 +1,213 @@
+'use strict';
+/* 旅の記録: 下の欄にひとこと書くと、写真や買い物と一緒に時刻の順で並ぶ。訪問地の写真と説明は、その場所の最初にはさむ。 */
+
+/* ---------- いまの日付と時刻。旅の間は、日本で見ている人も中国の時刻にそろえる ---------- */
+const TRIP = [Date.UTC(2026, 11, 28, 3), Date.UTC(2027, 0, 1, 7)];
+const onTrip = (t = Date.now()) => t >= TRIP[0] && t < TRIP[1];
+function clock(d = new Date()) {
+  if (!onTrip(+d)) return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, hm: hmNow(d) };
+  const c = new Date(+d + 288e5).toISOString(); return { date: c.slice(0, 10), hm: c.slice(11, 16) };
+}
+const mins = hm => /^\d\d?:\d\d/.test(hm || '') ? hm.split(':')[0] * 60 + +hm.split(':')[1] : null;
+
+/* ---------- 訪問地の候補: 近い場所、直前の記録、その時刻の前後の予定 ---------- */
+const nearby = at => at ? nearest(at).filter(x => x[0] <= 2000).slice(0, 6).map(([m, p]) => [p.id, Math.round(m)]) : [];
+const spotKey = r => r.pid && place(r.pid) ? r.pid : r.place ? '=' + r.place : '';
+const keyName = v => { if (v[0] === '=') return v.slice(1); const p = v && place(v); return p ? (places().filter(q => short(q.ja) === short(p.ja)).length > 1 ? p.ja : short(p.ja)) : ''; };
+const setKey = (r, v) => Object.assign(r, v[0] === '=' ? { pid: '', place: v.slice(1) } : { pid: v, place: '' });
+const fresh = () => S.me && Date.now() - S.me.t < 6e5;
+function cands(date, hm, near, skip) {
+  const o = new Map(), now = mins(hm) ?? 720;
+  const add = (v, why, s) => { if (!v || !keyName(v)) return; const e = o.get(v); if (!e) o.set(v, { v, why: [why], s }); else { if (e.why.length < 2 && !e.why.includes(why)) e.why.push(why); e.s = Math.min(e.s, s); } };
+  for (const [id, m] of near || []) add(id, `約${Math.max(10, Math.round(m / 10) * 10)}m`, m <= 400 ? 1 + m / 1000 : 5 + m / 1e4);
+  const before = line(R.filter(r => !r.deleted && !r.ph && r.date === date && !(skip || []).includes(r.id) && !r.id.startsWith('w_') && spotKey(r) && (mins(hmOf(r)) ?? 0) <= now)), l = before[before.length - 1];
+  if (l) add(spotKey(l), 'さきほど', now - mins(hmOf(l)) <= 90 ? 2 : 6);
+  const it = plan(date).filter(x => mins(x.time) !== null).map(x => [mins(x.time), x.place && place(x.place) ? x.place : '=' + (x.title || ''), x.time.padStart(5, '0')]).filter(x => x[1] !== '=').sort((a, b) => a[0] - b[0]);
+  const i = it.filter(x => x[0] <= now + 15).length - 1;
+  it.forEach(([t, v, s], n) => { const d = Math.abs(n - i); if (n <= i ? d <= 1 : d <= 2) add(v, `予定 ${s}`, n === i && now - t <= 240 ? 3 : n > i ? 4 + d / 10 : 4.5); });
+  return [...o.values()].sort((a, b) => a.s - b.s).slice(0, 8);
+}
+const auto = l => l[0] && l[0].s <= 3 ? l[0].v : '';
+// 下の欄で選んでいる訪問地。自分で選んだものは2時間か日付が変わるまで続く
+function cur() {
+  const n = clock(), l = cands(n.date, n.hm, fresh() ? nearby(S.me.at) : []);
+  if (S.pick && (S.pick.date !== n.date || Date.now() - S.pick.t > 72e5)) S.pick = null;
+  const v = S.pick ? S.pick.v : auto(l); if (v && !l.some(x => x.v === v)) l.unshift({ v, why: ['選択中'], s: 0 });
+  return { v, l: v ? [l.find(x => x.v === v), ...l.filter(x => x.v !== v)] : l, ...n };
+}
+const cbtn = (c, act, on) => `<button class="cand" data-a="${act}" data-v="${esc(c.v)}" aria-pressed="${on}"><b>${esc(keyName(c.v))}</b><small>${esc(c.why.join('・'))}</small></button>`;
+
+/* ---------- 書いた文から金額と種類を読む ---------- */
+const KNUM = { 〇: 0, 零: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }, KU = { 十: 10, 百: 100, 千: 1000 };
+const kan = s => { let t = 0, n = 0, had = false; for (const c of s) if (c in KU) { t += (had ? n : 1) * KU[c]; n = 0; had = false; } else { n = n * 10 + KNUM[c]; had = true; } return t + n; };
+const MONEY = /(?:[¥￥]\s*([\d０-９][\d０-９,，.．]*)|([\d０-９][\d０-９,，.．]*)\s*(?:人民元|元|块|塊|げん|ゲン)(?![気々化旦祖素日])|([〇零一二三四五六七八九十百千]+)\s*(?:人民元|元|块|塊)(?![気々化旦祖素日]))/;
+function reading(t) {
+  t = t.trim(); const m = MONEY.exec(t); if (!m) return { kind: 'ひとこと', cat: 'その他', title: '', memo: t, amount: '' };
+  const amount = m[3] ? kan(m[3]) : num(m[1] || m[2]), rest = (t.slice(0, m.index) + t.slice(m.index + m[0].length)).trim().replace(/[\s、。,，]+$/, '');
+  if (amount === '') return { kind: 'ひとこと', cat: 'その他', title: '', memo: t, amount: '' };
+  const [kind, cat] = /タクシー|地下鉄|電車|バス|列車|滴滴|ディディ/.test(t) ? ['支出', '交通'] : /入場|チケット|切符/.test(t) ? ['支出', '入場'] : /食べ|飲|ランチ|ごはん|ご飯|昼食|夕食|朝食|麺|小籠包|生煎|餃子|ワンタン|饅頭|まんじゅう|コーヒー|カフェ|お茶|ミルクティー|ビール|ケーキ|パン|ガレット|スイーツ|火鍋|蟹|団子/.test(t) ? ['食べた', '食事'] : ['買った', '買い物'];
+  const plain = rest && rest.length <= 20 && !/[\n。]/.test(rest) && /^[\s、。,，]*$/.test(t.slice(m.index + m[0].length)) && !/[をはがでにも]$/.test(rest);
+  return { kind, cat, title: plain ? rest : '', memo: plain ? '' : t, amount };
+}
+const QK = [['買った', '買い物'], ['食べた', '食事'], ['支出', '交通'], ['支出', '入場'], ['ひとこと', '']];
+function qread() { const x = reading(S.q || ''); if (x.amount !== '' && S.qk) { const [k, c] = S.qk; return c ? { ...x, kind: k, cat: c } : { kind: 'ひとこと', cat: 'その他', title: '', memo: S.q.trim(), amount: '' }; } return x; }
+
+/* ---------- 下の欄 ---------- */
+const myId = () => uid(viewer() ? 'w_' : 'r');
+const canEdit = r => !viewer() || (r.id.startsWith('w_') && r.who === AU.who);
+const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const qfoot = () => `<div class="qb"><div id="qtop"></div><div class="qi"><label class="qx" aria-label="撮った写真を選ぶ">${icon('<rect class="f" x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="M4 17l5-4 3.500 2.500L16 11l4.500 4.500"/>')}<span>写真</span><input type="file" id="fpick" accept="image/*" multiple></label><label class="qx ed" aria-label="いま撮る">${icon(ICON.record)}<span>撮る</span><input type="file" id="fshoot" accept="image/*" capture="environment"></label><textarea id="qt" rows="1" aria-label="ひとこと" placeholder="${viewer() ? 'ふたりにひとこと' : 'ひとこと'}">${esc(S.q || '')}</textarea><button class="qgo" data-a="qsend">残す</button></div></div>`;
+function qtop() {
+  const e = $('#qtop'); if (!e) return; const c = cur(), t = (S.q || '').trim(), x = qread(), re = S.re && R.find(r => r.id === S.re && !r.deleted); if (S.re && !re) S.re = null;
+  const left = e.querySelector('.cands')?.scrollLeft || 0;
+  e.innerHTML = (re ? `<div class="qre"><span><b>${esc(hmOf(re))}　${esc(spotName(re) || '移動中など')}</b> にひとこと差し込む</span><button data-a="qre" data-v="">やめる</button></div>`
+    : viewer() ? '' : `<div class="cands"><button class="cand arr" data-a="arrive"${c.v ? '' : ' disabled'}><b>着いた</b><small>1回押すだけ</small></button>${c.l.map(o => cbtn(o, 'qpid', o.v === c.v)).join('')}<button class="cand" data-a="where" data-v=""><b>ほかの場所</b><small>探して選ぶ</small></button></div>`)
+    + (MONEY.test(t) && !viewer() ? `<div class="qk">${QK.map(([k, n], i) => `<button data-a="qk" data-v="${i}" aria-pressed="${n ? x.amount !== '' && x.cat === n : x.amount === ''}">${n || '金額にしない'}</button>`).join('')}${x.amount !== '' ? `<b>${cny(x.amount)}<small>約${yen(x.amount)}</small></b>` : ''}</div>` : '');
+  const l = e.querySelector('.cands'); if (l) l.scrollLeft = left;
+  $('.qgo').disabled = !t;
+}
+const qgrow = () => { const t = $('#qt'); if (t) { t.style.height = 'auto'; t.style.height = Math.min(132, t.scrollHeight + 4) + 'px'; } };
+const qkeep = () => { try { S.q ? localStorage.setItem('tabimado-q', S.q) : localStorage.removeItem('tabimado-q'); } catch (e) {} };
+const qclear = () => { S.q = ''; S.qk = null; qkeep(); if ($('#qt')) $('#qt').value = ''; qgrow(); };
+async function post(o, text) {
+  const c = cur(), re = S.re && R.find(r => r.id === S.re), r = { id: myId(), kind: 'ひとこと', cat: 'その他', date: c.date, hm: c.hm, title: '', amount: '', place: '', pid: '', memo: '', photos: [], at: new Date().toISOString(), who: AU ? AU.who : '', ...o };
+  if (re) { Object.assign(r, { date: re.date, hm: hmOf(re), re: re.id }); setKey(r, spotKey(re)); }
+  else if (!viewer()) { setKey(r, c.v); if (fresh()) r.near = nearby(S.me.at); }
+  await saveRec(r); if (!re) { S.end = true; if (S.rday) S.rday = r.date; } S.re = null; if (S.rec !== 'all') S.rec = 'all';
+  render(true); if (re) $(`[data-r="${r.id}"]`)?.scrollIntoView({ block: 'center' });
+  toast(text, async () => { r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); }); return r;
+}
+
+/* ---------- 訪問地を選び直す ---------- */
+function where(ids) {
+  S.wids = ids; const r = ids.length && R.find(x => x.id === ids[0]), n = r ? { date: r.date, hm: hmOf(r) } : clock();
+  const l = cands(n.date, n.hm, r ? r.near : fresh() ? nearby(S.me.at) : [], ids), v = r ? spotKey(r) : cur().v;
+  sheet('どこの記録ですか', `${r ? `<p class="sub">${md(r.date)}　${esc(hmOf(r))}${ids.length > 1 ? `　${ids.length}件まとめて直します` : ''}</p>` : ''}<div class="wl2">${l.map(c => cbtn(c, 'wset', c.v === v)).join('')}</div><label class="f">すべての行き先から探す<input id="wq" autocomplete="off" placeholder="名前、街、種類"></label><div id="wr" class="wl2"></div><label class="f">行き先にない場所の名前<input id="wn" value="${esc(v[0] === '=' ? v.slice(1) : '')}"></label><div class="two" style="margin-top:12px"><button class="btn" data-a="wname">この名前にする</button><button class="btn" data-a="wset" data-v="">場所を付けない</button></div>`, '', 'where');
+  wfind();
+}
+function wfind() {
+  const q = ($('#wq')?.value || '').trim().toLowerCase(), l = places().filter(p => !q || [p.ja, p.zh, p.city, p.type].join(' ').toLowerCase().includes(q)).slice(0, q ? 30 : 8);
+  if ($('#wr')) $('#wr').innerHTML = l.map(p => cbtn({ v: p.id, why: [p.city + '・' + (p.type || '')] }, 'wset', false)).join('') || '<p class="sub">見つかりません。</p>';
+}
+async function wset(v) {
+  const ids = S.wids || []; if (!ids.length) S.pick = { v, date: clock().date, t: Date.now() };
+  for (const id of ids) { const r = R.find(x => x.id === id && !x.deleted); if (r) await saveRec(setKey({ ...r }, v)); }
+  close(); render(true); toast(v ? `「${keyName(v)}」にしました。` : '場所を外しました。');
+}
+
+/* ---------- 訪問地の写真。電波なしでも出るよう、アプリの中に持つ ---------- */
+let PIC = {};
+async function loadPics() {
+  const j = await (await fetch('./shashin.json')).json();
+  for (const [k, p] of Object.entries(j)) { const b = Uint8Array.from(atob(p.d), c => c.charCodeAt(0)); PIC[k] = { ...p, d: undefined, src: URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })) }; }
+  if (['record', 'ready'].includes(S.tab)) refresh();
+}
+const pic = p => p && PIC[p.pic || p.id];
+const credit = x => `<a class="cr" href="${esc(x.page)}">写真: ${esc(x.by)}（${esc(x.lic)}、縮小）</a>`;
+const picks = () => { const l = Object.values(PIC); return l.length ? `<div class="sec"><h2>訪問地の写真の出どころ</h2></div><div class="card">${l.map(x => `<p class="sub"><a href="${esc(x.page)}">${esc(x.t)}</a>　${esc(x.by)}　${x.lu ? `<a href="${esc(x.lu)}">${esc(x.lic)}</a>` : esc(x.lic)}</p>`).join('')}<p class="sub">Wikimedia Commonsの写真を縮小しています。</p></div>` : ''; };
+
+/* ---------- 写真へのコメント。写真とは別の記録（ph に写真の番号）にして、3人ともどの写真にも付けられるようにする ---------- */
+const recMain = () => recs().filter(r => !r.ph);
+const talks = p => R.filter(r => r.ph === p && !r.deleted).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+const cutS = (t, n) => { const a = [...t.replace(/\s+/g, ' ')]; return a.length > n ? a.slice(0, n).join('') + '…' : t; };
+const bub = (p, n) => { const l = talks(p), x = l[l.length - 1]; return x ? `<span class="bub ${WC[x.who] || 'wa'}">${esc(cutS(x.memo, n))}${l.length > 1 ? `<i>${l.length}</i>` : ''}</span>` : ''; };
+const talkList = p => talks(p).map(x => `<div class="say ${WC[x.who] || 'wa'}"><span><i>${esc(x.who || '')}</i>${esc(x.memo)}</span>${canEdit(x) ? `<button data-a="cdel" data-v="${x.id}">消す</button>` : ''}</div>`).join('');
+function talk(p) {
+  const r = R.find(x => x.photos.includes(p) && !x.deleted); if (!r) return;
+  sheet('写真にコメント', `<img class="photo talkp" data-photo="${p}" alt=""><div id="cl">${talkList(p)}</div><div class="qi" style="margin-top:12px"><textarea id="ct" rows="1" aria-label="コメント" placeholder="コメント"></textarea><button class="qgo" data-a="csend" data-v="${p}">残す</button></div>`, '', 'talk');
+}
+// 長押し。指がずれたら、ただのスクロールとして扱う
+let press = null, held = false;
+const letgo = () => { if (press) clearTimeout(press.t); press = null; };
+document.addEventListener('pointerdown', e => { held = false; letgo(); const b = e.target.closest('.tl,.pvs>div'); if (!b || e.button) return; const p = b.dataset.v || pvl[[...b.parentElement.children].indexOf(b)]?.[0]; press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; held = true; if (!$('#pv').hidden) pvclose(); talk(p); }, 480) }; });
+document.addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) letgo(); });
+document.addEventListener('pointerup', () => { letgo(); if (held) $('#ct')?.focus(); }); document.addEventListener('pointercancel', letgo); document.addEventListener('scroll', letgo, true);
+document.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+document.addEventListener('contextmenu', e => { if (e.target.closest('.tl,.pvs')) e.preventDefault(); });
+
+/* ---------- 流れ ---------- */
+const WC = { 本人: 'wa', 娘: 'wb', 妻: 'wc' };
+const ev = r => `<div class="ev ${WC[r.who] || 'wa'}${r.id.startsWith('w_') ? ' yo' : ''}" data-r="${r.id}"><button data-a="recopen" data-v="${r.id}"><span class="evh"><b>${esc(hmOf(r))}</b>${r.who ? `<i>${esc(r.who)}</i>` : ''}${['ひとこと', '写真'].includes(r.kind) ? '' : `<span>${esc(r.kind)}</span>`}${r.priv ? '<span>自分だけ</span>' : ''}</span>${r.title ? `<strong>${esc(r.title)}</strong>` : ''}${+r.amount ? `<span class="am">${cny(r.amount)}<small>約${yen(r.amount)}</small></span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}</button></div>`;
+const grid = l => l.length ? `<div class="tls n${Math.min(3, l.length)}">${l.map(([p, r]) => `<button class="tl" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}"${l.length > 1 ? ' data-thumb="1"' : ''} alt="">${bub(p, l.length > 2 ? 5 : 10)}</button>`).join('')}</div>` : '';
+// 撮った順。近い時刻の写真は、紙の写真のように少しずつ傾けて重ねる
+const shotAt = ([p, r]) => r.pt && r.pt[p] || `${r.date}T${hmOf(r)}:00`;
+const inOrder = l => l.slice().sort((a, b) => shotAt(a).localeCompare(shotAt(b)));
+const tilt = id => { let h = 7; for (const c of id) h = h * 31 + c.charCodeAt(0) >>> 0; return 2 + h % 6; };
+function pile(l) {
+  if (l.length < 2) return grid(l);
+  const n = Math.min(6, l.length), rows = n > 3 ? 2 : 1, per = Math.ceil(n / rows), w = per > 2 ? 41 : 52, high = rows > 1 ? w * 1.82 : w * 1.14;
+  return `<div class="pile" style="aspect-ratio:${(100 / high).toFixed(3)}">${l.slice(0, n).map(([p, r], i) => { const row = i / per | 0, m = row ? n - per : per, c = i % per, x = m > 1 ? 3 + c * (94 - w) / (m - 1) : (100 - w) / 2; return `<button class="tl" style="width:${w}%;left:${x.toFixed(1)}%;top:${(row ? 45 : 5) + (c % 2) * 2.5}%;transform:rotate(${(i % 2 ? 1 : -1) * tilt(p)}deg)" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}" data-thumb="1" alt="">${bub(p, 6)}</button>`; }).join('')}<span class="cnt">${l.length}枚</span></div>`;
+}
+function flow(l) {
+  let out = '', t = [];
+  const ms = x => Date.parse(shotAt(x).slice(0, 16) + ':00Z'), cut = () => { const o = inOrder(t); t = []; pvl.push(...o.map(([p, r]) => [p, r.id])); let g = []; for (const x of o) { if (g.length && ms(x) - ms(g[g.length - 1]) > 18e5) { out += pile(g); g = []; } g.push(x); } if (g.length) out += pile(g); };
+  for (const r of l) { const said = r.title || r.memo || +r.amount || !r.photos.length, home = r.id.startsWith('w_'); if (!r.photos.length || said || home) cut(); t.push(...r.photos.map(p => [p, r])); if (said || home) cut(); if (said) out += ev(r); else if (home) out += `<p class="by">${esc(hmOf(r))}　妻の写真</p>`; }
+  cut(); return out;
+}
+function dayHead(day, l) {
+  const d = dayOf(day), n = l.reduce((a, r) => a + r.photos.length, 0), m = l.reduce((a, r) => a + (+r.amount || 0), 0), s = new Set(l.map(spotKey).filter(Boolean)).size;
+  return `<header class="sday"${d ? ` style="--c:${d.color};--ci:${d.ink}"` : ''}>${d ? win(d) : ''}<div><b>${md(day)}</b><span>${[d && d.city, s && `${s}か所`, n && `写真${n}枚`, m && `${cny(m)}（約${yen(m)}）`].filter(Boolean).map(esc).join('　')}</span></div></header>`;
+}
+function story(l) {
+  l = line(l); let out = '', day = '', i = 0; const seen = new Set(); pvl = [];
+  while (i < l.length) {
+    const r = l[i]; if (r.date !== day) { day = r.date; out += dayHead(day, l.filter(x => x.date === day)); }
+    const key = x => spotKey(spot(x) ? { pid: spot(x).id } : x), home = x => x.id.startsWith('w_') && !key(x), k = key(r), p = spot(r); let j = i + 1; while (j < l.length && l[j].date === day && (home(l[j]) || (key(l[j]) === k && !home(r)))) j++;
+    const g = l.slice(i, j), us = g.filter(x => !home(x)), a = hmOf(g[0]), z = hmOf((us.length ? us : g).slice(-1)[0]), first = p && !seen.has(day + k), x = first && pic(p); if (p) seen.add(day + k);
+    const time = a === z ? a : `${a}〜${z}`, own = us.filter(canEdit).map(x => x.id).join(' ');
+    out += `<section class="st">${x ? `<button class="stp" data-a="place" data-v="${p.id}"><img src="${x.src}" alt="${esc(short(p.ja))}の写真"><span><small>${esc(time)}</small>${esc(short(p.ja))}</span></button>${credit(x)}` : `<h3><small>${esc(time)}</small>${p ? `<button data-a="place" data-v="${p.id}">${esc(short(p.ja))}</button>` : esc(r.place || (home(r) ? '日本から' : '移動中など'))}</h3>`}${first && (p.about || p.rec) ? `<p class="abt">${esc(p.about || p.rec.text)}</p>` : ''}${flow(g)}<div class="stf"><button data-a="qre" data-v="${g[g.length - 1].id}">ここにひとこと</button>${own && !viewer() ? `<button data-a="where" data-v="${own}">${k ? '場所を直す' : '場所を選ぶ'}</button>` : ''}</div></section>`; i = j;
+  }
+  return out;
+}
+const visits = id => { const l = line(recMain().filter(r => spot(r)?.id === id)); if (!l.length) return ''; pvl = []; return `<div class="recbox"><b>ここでの記録</b>${flow(l)}</div>`; };
+// 家で見ている人へ: 最後の記録と、次の予定
+function nowBox() {
+  const n = clock(), l = line(recMain().filter(r => !r.id.startsWith('w_'))).pop(), next = onTrip() && plan(n.date).find(x => !x.done && mins(x.time) !== null && mins(x.time) > mins(n.hm));
+  if (!l && !next) return '';
+  const t = l && Date.parse(`${l.date}T${hmOf(l) || '12:00'}:00${onTrip(Date.parse(l.at)) ? '+08:00' : '+09:00'}`), g = l && Math.max(0, Math.round((Date.now() - t) / 6e4)), ago = g < 60 ? `${g}分前` : g < 1440 ? `${Math.floor(g / 60)}時間前` : `${Math.floor(g / 1440)}日前`;
+  return `<section class="nowb">${l ? `<small>最後の記録　${ago}</small><b>${esc(spotName(l) || '移動中など')}</b><span>${md(l.date)} ${esc(hmOf(l))}　${esc(l.who || '')}</span>` : ''}${next ? `<p>次の予定　<b>${esc(next.time)}　${esc(info(next).ja)}</b></p>` : ''}${onTrip() ? '<small>時刻は中国の時刻です。日本はこれより1時間進んでいます。</small>' : ''}</section>`;
+}
+VIEW.record = () => {
+  const list = recMain(), top = `<div class="seg s3">${[['all', '旅の流れ'], ['photo', '写真'], ['money', 'お金']].map(([v, t]) => `<button data-a="rec" data-v="${v}" aria-pressed="${v === S.rec}">${t}</button>`).join('')}</div>`;
+  if (S.rec === 'money') return top + money(list);
+  const l = list.filter(r => (S.rec !== 'photo' || r.photos.length) && (!S.rday || r.date === S.rday));
+  const days = chips('rday', [['', 'すべての日'], ...[...new Set([...D.days.map(d => d.date), ...list.map(r => r.date)])].sort().map(d => [d, `${+d.slice(5, 7)}/${+d.slice(8)}`])], S.rday || '');
+  const roll = rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '';
+  const more = `<div class="pad ed"><button class="btn small" data-a="recnew">時刻や金額をくわしく入れる</button></div>`;
+  if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + days + roll + ([...new Set(o.map(r => r.date))].map(d => { const g = o.filter(r => r.date === d); return dayHead(d, g) + grid(ph(g)).replace('class="tls', 'class="tls all'); }).join('') || '<p class="pad">まだ写真がありません。</p>'); }
+  return top + (viewer() ? nowBox() : '') + days + roll + (l.some(r => r.photos.length) && !R.some(r => r.ph) ? '<p class="pad sub">写真を長押しすると、コメントを付けられます。</p>' : '') + (l.length ? story(l) : `<div class="pad"><p><b>${list.length ? 'この日の記録はまだありません。' : 'まだ記録がありません。'}</b></p><p>${viewer() ? '写真を長押しすると、コメントを付けられます。届くと、ここに時刻の順で並びます。下の欄から、ふたりにひとこと送れます。' : '下の欄に書いて「残す」を押すだけです。キーボードのマイクを押すと、話して書けます。「香水 88元」のように書くと、買い物の合計にも入ります。'}</p></div>`) + more;
+};
+function money(list) {
+  const m = list.filter(r => +r.amount), sum = l => l.reduce((a, r) => a + +r.amount, 0), t = sum(m);
+  const grp = (key, name) => { const g = {}; m.forEach(r => (g[r[key] || 'その他'] ||= []).push(r)); const e = Object.entries(g).map(([k, l]) => [k, sum(l)]); key === 'date' ? e.sort((a, b) => a[0].localeCompare(b[0])) : e.sort((a, b) => b[1] - a[1]); const mx = Math.max(...e.map(x => x[1])); return `<div class="sec"><h2>${name}</h2></div><ul class="bars">${e.map(([k, v]) => `<li><span>${esc(key === 'date' ? +k.slice(5, 7) + '/' + +k.slice(8) : k)}</span><i style="width:${v / mx * 100}%"></i><span>${cny(v)}<br><span class="sub">${yen(v)}</span></span></li>`).join('')}</ul>`; };
+  return m.length ? `<div class="pad"><div class="total">${cny(t)}</div><p>約${yen(t)}　<span class="sub">1元 = ${rate()}円（${esc(rateNow().date)}に確認）</span></p></div>${grp('date', '日ごと')}${grp('cat', '種類ごと')}<div class="sec"><h2>ひとつずつ</h2></div><div class="st">${line(m).map(ev).join('')}</div>` : '<p class="pad">金額を入れた記録がまだありません。</p>';
+}
+
+/* ---------- 押したとき ---------- */
+Object.assign(A, {
+  qsend: async () => { const t = (S.q || '').trim(); if (!t) return; const x = qread(); qclear(); qtop(); await post(x, x.amount !== '' ? `${cny(x.amount)}を残しました。` : '残しました。'); },
+  arrive: async () => { const v = cur().v, l = line(recMain().filter(r => !r.id.startsWith('w_'))).pop(); if (!v) return; if (l && l.memo === '着きました' && spotKey(l) === v && Date.now() - Date.parse(l.at) < 6e5) return toast('もう残してあります。'); await post({ memo: '着きました' }, `「${keyName(v)}」に着いたと残しました。`); },
+  qpid: v => { S.pick = { v: v === cur().v ? '' : v, date: clock().date, t: Date.now() }; qtop(); },
+  qk: v => { S.qk = QK[+v]; qtop(); },
+  talk: v => { pvclose(); talk(v); $('#ct')?.focus(); },
+  csend: async v => { const t = val('ct'); if (!t) return; const r = R.find(x => x.photos.includes(v) && !x.deleted); if (!r) return close(); $('#ct').value = ''; await saveRec({ id: myId(), kind: 'コメント', cat: 'その他', ph: v, date: r.date, hm: hmOf(r), title: '', amount: '', place: '', pid: '', memo: t, photos: [], at: new Date().toISOString(), who: AU ? AU.who : '', ...(r.priv ? { priv: true } : {}) }); close(); render(true); toast('写真にコメントを付けました。'); },
+  cdel: async v => { const r = R.find(x => x.id === v); if (!canEdit(r)) return; const p = r.ph; r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); if ($('#cl')) $('#cl').innerHTML = talkList(p); render(true); toast('コメントを消しました。', async () => { delete r.deleted; await put('records', r); changed(); if ($('#cl')) $('#cl').innerHTML = talkList(p); }); },
+  qre: v => { S.re = v || null; qtop(); if (v) $('#qt')?.focus(); },
+  where: v => where(v ? v.split(' ') : []), wset, wname: () => { const t = val('wn'); return t ? wset('=' + t) : toast('名前を入れてください。'); },
+  fp: v => { $('#fpid').value = v[0] === '=' ? '' : v; $('#fplace').value = v[0] === '=' ? v.slice(1) : ''; readForm(); document.querySelectorAll('#sheet .cand').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'qt') { S.q = e.target.value; if (!MONEY.test(S.q)) S.qk = null; qkeep(); qgrow(); qtop(); } if (e.target.id === 'wq') wfind(); if (e.target.id === 'ct') { e.target.style.height = 'auto'; e.target.style.height = Math.min(132, e.target.scrollHeight + 4) + 'px'; } });
+// 下のボタンを押してもキーボードを閉じない
+document.addEventListener('mousedown', e => { if (e.target.closest('.qb') && e.target.id !== 'qt') e.preventDefault(); });
+// 書いている間は下の並びをかくし、キーボードの上にぴったり収める
+const vv = window.visualViewport, fit = () => { const all = Math.max(innerHeight, document.documentElement.clientHeight), on = document.activeElement?.id === 'qt' && !!vv && all - vv.height > 80; document.body.classList.toggle('qon', on); document.body.style.height = on ? vv.height + 'px' : ''; if (on) scrollTo(0, 0); };
+document.addEventListener('focusin', e => { if (e.target.id === 'qt') { fit(); setTimeout(() => { if (!S.re && S.rday === clock().date) $('#main').scrollTop = 1e9; }, 350); } });
+document.addEventListener('focusout', e => { if (e.target.id === 'qt') setTimeout(() => { fit(); refresh(); }, 60); });
+vv?.addEventListener('resize', fit);
+// 許可してあるときだけ、記録を開いたら近い場所を調べる
+let asking = 0;
+async function here1() {
+  if (viewer() || !navigator.geolocation || (S.me && Date.now() - S.me.t < 12e4) || Date.now() - asking < 3e4) return; asking = Date.now();
+  try { const p = S.me ? null : await navigator.permissions.query({ name: 'geolocation' }); if (p && p.state !== 'granted') return; gotMe(await ask({ enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 })); qtop(); } catch (e) {}
+}
+try { S.q = localStorage.getItem('tabimado-q') || ''; } catch (e) {}
