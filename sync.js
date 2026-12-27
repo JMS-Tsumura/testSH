@@ -3,7 +3,9 @@
    ここに書くのは公開してよい鍵(sb_publishable_)とアドレスだけ。秘密の鍵とパスワードは絶対に書かない。
    だれが書けるかは Supabase の側の決まりで守っている。 */
 const SB = { url: 'https://lzcxqtgijzmyvkwxfqex.supabase.co', key: 'sb_publishable_bejMna9UOIKgnaVjPz9VvQ_T4Mgdfhr' };
-const WHO = [['honnin', '本人'], ['musume', '娘'], ['tsuma', '妻']];
+// 画面に出す呼び名。保存と同期の中身は、もとの「本人、娘、妻」のまま
+const NICK = { 本人: 'ちちし', 娘: 'ぺもし', 妻: 'らこし' }, nick = w => NICK[w] || w || '';
+const WHO = [['honnin', 'ちちし'], ['musume', 'ぺもし'], ['tsuma', 'らこし']];
 const PID = /^[\w-]{1,60}$/;
 
 /* ---------- 前と変わったものを見つける ---------- */
@@ -85,7 +87,7 @@ function clean(kind, id, d) {
     d.photos = d.photos.filter(p => PID.test(p)); if (d.pt && !(typeof d.pt === 'object' && Object.values(d.pt).every(x => typeof x === 'string'))) delete d.pt; d.at = String(d.at || ''); d.amount = num(d.amount ?? ''); return d;
   }
   if (kind === 'item') return d.id === id && dayOf(d.day) && isStr(d, ['title', 'zh', 'addr', 'time', 'note', 'place', 'tag', 'pos']) ? d : null;
-  if (kind === 'place') { if (d.id !== id || !isStr(d, ['ja', 'zh', 'addr', 'city', 'type', 'near', 'station', 'hours', 'booking', 'note', 'map'])) return null; if (d.at && !(Array.isArray(d.at) && d.at.length === 2 && d.at.every(Number.isFinite))) delete d.at; return d; }
+  if (kind === 'place') { if (d.id !== id || !isStr(d, ['ja', 'zh', 'addr', 'city', 'type', 'near', 'station', 'hours', 'booking', 'note', 'map'])) return null; if (d.ph && !PID.test(d.ph)) delete d.ph; if (d.at && !(Array.isArray(d.at) && d.at.length === 2 && d.at.every(Number.isFinite))) delete d.at; return d; }
   if (kind === 'edit') return isStr(d, ['day', 'time', 'pos']) ? d : null;
   return kind === 'day' && dayOf(id) && isStr(d, ['city', 'rain']) ? d : null;
 }
@@ -105,7 +107,7 @@ async function apply(row) {
     else { await put('records', d); setIn(R, d); for (const p of d.photos) if (!(await get('photos', p))) Y.up[p] = 1; }
   } else if (kind === 'pnote') {
     if (d) U.pnotes[id] = d; else delete U.pnotes[id];
-  } else if (d) { if (kind === 'item') setIn(U.items, d); if (kind === 'place') setIn(U.places, d); if (kind === 'edit') U.edits[id] = d; if (kind === 'day') U.days[id] = d; }
+  } else if (d) { if (kind === 'item') setIn(U.items, d); if (kind === 'place') { setIn(U.places, d); if (d.ph && !(await get('photos', d.ph))) Y.up[d.ph] = 1; } if (kind === 'edit') U.edits[id] = d; if (kind === 'day') U.days[id] = d; }
   const same = e && e[1] === (d === null ? '' : sig(d));
   Y.m[k] = [at, d === null ? '' : sig(d), 0]; return !same;
 }
@@ -133,7 +135,8 @@ async function push() {
   return ks.length;
 }
 const shared = () => R.filter(r => !r.deleted && !r.priv);
-const waitUp = () => [...new Set(shared().flatMap(r => r.photos))].filter(p => !Y.up[p] && own(p));
+const pages = () => U.places.filter(p => p.ph && !p.deleted).map(p => p.ph); // 雑誌の写真
+const waitUp = () => [...new Set([...shared().flatMap(r => r.photos), ...pages()])].filter(p => !Y.up[p] && own(p));
 async function photosOut() {
   for (const p of waitUp()) {
     const x = await get('photos', p); if (!x) { Y.up[p] = 1; continue; }
@@ -156,7 +159,7 @@ function fetchPhoto(p) { // 相手の写真を取って、このiPhoneにも残�
 }
 async function photosIn() {
   let n = 0;
-  for (const p of new Set(shared().slice().sort((a, b) => b.date.localeCompare(a.date)).flatMap(r => r.photos))) if (!(await tx('photos', 'readonly', o => o.count(p))) && await fetchPhoto(p)) { n++; fillPhotos(); }
+  for (const p of new Set([...shared().slice().sort((a, b) => b.date.localeCompare(a.date)).flatMap(r => r.photos), ...pages()])) if (!(await tx('photos', 'readonly', o => o.count(p))) && await fetchPhoto(p)) { n++; fillPhotos(); }
   return n;
 }
 let going = null, again = false;
@@ -186,7 +189,7 @@ function syncText(now) {
 }
 let stat = '';
 const showStat = s => { stat = s || ''; const e = $('#syn'); if (e) e.textContent = syncText(stat); };
-const syncBox = () => !ready() || !Y ? '' : `<div class="sec"><h2>3人で見る（同期）</h2></div><div class="card"><p>${AU ? `<b>${esc(AU.who)}</b>でログイン中${viewer() ? '（見る、ひとこと、写真）' : ''}。` : ''}<span id="syn">${esc(syncText(stat))}</span></p><p class="sub">送るのは予定、行き先、メモ、記録と写真です。予約番号と保険の番号は送りません。</p><div class="row" style="margin-top:10px;flex-wrap:wrap">${!AU || AU.dead ? '<button class="btn small" data-a="login">ログインする</button>' : `${Y.off ? '' : '<button class="btn small" data-a="syncnow">いま合わせる</button>'}<button class="btn small" data-a="syncoff">${Y.off ? '同期を始める' : '同期を止める'}</button><button class="btn small" data-a="login">別の人でログイン</button>`}</div></div>`;
+const syncBox = () => !ready() || !Y ? '' : `<div class="sec"><h2>3人で見る（同期）</h2></div><div class="card"><p>${AU ? `<b>${esc(nick(AU.who))}</b>でログイン中${viewer() ? '（見る、ひとこと、写真）' : ''}。` : ''}<span id="syn">${esc(syncText(stat))}</span></p><p class="sub">送るのは予定、行き先、メモ、記録と写真です。予約番号と保険の番号は送りません。</p><div class="row" style="margin-top:10px;flex-wrap:wrap">${!AU || AU.dead ? '<button class="btn small" data-a="login">ログインする</button>' : `${Y.off ? '' : '<button class="btn small" data-a="syncnow">いま合わせる</button>'}<button class="btn small" data-a="syncoff">${Y.off ? '同期を始める' : '同期を止める'}</button><button class="btn small" data-a="login">別の人でログイン</button>`}</div></div>`;
 async function startSync() {
   Y = await get('kv', 'sync') || { m: {}, rev: 0, up: {}, delp: [], base: 1, first: 1 }; AU = await get('kv', 'auth') || null; mark();
 }

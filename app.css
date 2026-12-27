@@ -211,3 +211,7 @@ p.pad.sub{padding:4px 20px 8px;font-size:13px}
 .pvc{padding:12px 20px 4px;display:flex;flex-direction:column;gap:2px;max-height:26vh;overflow-y:auto;overflow-wrap:anywhere}
 .pva{display:flex;gap:8px;margin:8px 16px calc(env(safe-area-inset-bottom) + 12px)}.pva button{flex:1;min-height:48px;border:0;border-radius:99px;background:rgba(255,255,255,.16);color:#fff;font-weight:600;font-size:15px;padding:4px}
 @media (min-width:700px){body{max-width:480px;margin:0 auto}#sheet,#full,#pv{max-width:480px;margin:0 auto}}
+
+/* 行き先をまとめて足す */
+.mag{-webkit-user-select:text;user-select:text}.tcard{margin:12px 0 0;padding:4px 14px 14px}#sheet .tcard .chk{margin:0;padding:10px 0;border-radius:0}.tcard p{padding-top:8px}
+#sheet .tlist{margin:12px 0 0}#sheet .tlist .chk{margin:0;border-radius:0;background:none}#sheet .btn:disabled{opacity:.4}.chk input:disabled+span{opacity:.5}summary{color:var(--go);font-weight:600;min-height:30px}

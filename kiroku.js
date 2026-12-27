@@ -191,7 +191,7 @@ const recMain = () => recs().filter(r => !r.ph);
 const talks = p => R.filter(r => r.ph === p && !r.deleted).sort((a, b) => String(a.at).localeCompare(String(b.at)));
 const cutS = (t, n) => { const a = [...t.replace(/\s+/g, ' ')]; return a.length > n ? a.slice(0, n).join('') + '…' : t; };
 const bub = (p, n) => { const l = talks(p), x = l[l.length - 1]; return x ? `<span class="bub ${WC[x.who] || 'wa'}">${esc(cutS(x.memo, n))}${l.length > 1 ? `<i>${l.length}</i>` : ''}</span>` : ''; };
-const talkList = p => talks(p).map(x => `<div class="say ${WC[x.who] || 'wa'}"><span><i>${esc(x.who || '')}</i>${esc(x.memo)}</span>${canEdit(x) ? `<button data-a="cdel" data-v="${x.id}">消す</button>` : ''}</div>`).join('');
+const talkList = p => talks(p).map(x => `<div class="say ${WC[x.who] || 'wa'}"><span><i>${esc(nick(x.who))}</i>${esc(x.memo)}</span>${canEdit(x) ? `<button data-a="cdel" data-v="${x.id}">消す</button>` : ''}</div>`).join('');
 function talk(p) {
   const r = R.find(x => x.photos.includes(p) && !x.deleted); if (!r) return;
   sheet('写真にコメント', `<img class="photo talkp" data-photo="${p}" alt=""><div id="cl">${talkList(p)}</div><div class="qi" style="margin-top:12px"><textarea id="ct" rows="1" aria-label="コメント" placeholder="コメント"></textarea><button class="qgo" data-a="csend" data-v="${p}">残す</button></div>`, '', 'talk');
@@ -207,7 +207,7 @@ document.addEventListener('contextmenu', e => { if (e.target.closest('.tl,.pvs')
 
 /* ---------- 流れ ---------- */
 const WC = { 本人: 'wa', 娘: 'wb', 妻: 'wc' };
-const ev = r => `<div class="ev ${WC[r.who] || 'wa'}${r.id.startsWith('w_') ? ' yo' : ''}" data-r="${r.id}"><button data-a="recopen" data-v="${r.id}"><span class="evh"><b>${esc(hmOf(r))}</b>${r.who ? `<i>${esc(r.who)}</i>` : ''}${['ひとこと', '写真'].includes(r.kind) ? '' : `<span>${esc(r.kind)}</span>`}${r.priv ? '<span>自分だけ</span>' : ''}</span>${r.title ? `<strong>${esc(r.title)}</strong>` : ''}${+r.amount ? `<span class="am">${cny(r.amount)}<small>約${yen(r.amount)}</small></span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}</button></div>`;
+const ev = r => `<div class="ev ${WC[r.who] || 'wa'}${r.id.startsWith('w_') ? ' yo' : ''}" data-r="${r.id}"><button data-a="recopen" data-v="${r.id}"><span class="evh"><b>${esc(hmOf(r))}</b>${r.who ? `<i>${esc(nick(r.who))}</i>` : ''}${['ひとこと', '写真'].includes(r.kind) ? '' : `<span>${esc(r.kind)}</span>`}${r.priv ? '<span>自分だけ</span>' : ''}</span>${r.title ? `<strong>${esc(r.title)}</strong>` : ''}${+r.amount ? `<span class="am">${cny(r.amount)}<small>約${yen(r.amount)}</small></span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}</button></div>`;
 const grid = l => l.length ? `<div class="tls n${Math.min(3, l.length)}">${l.map(([p, r]) => `<button class="tl" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}"${l.length > 1 ? ' data-thumb="1"' : ''} alt="">${bub(p, l.length > 2 ? 5 : 10)}</button>`).join('')}</div>` : '';
 // 撮った順。近い時刻の写真は、紙の写真のように少しずつ傾けて重ねる
 const shotAt = ([p, r]) => r.pt && r.pt[p] || `${r.date}T${hmOf(r)}:00`;
@@ -221,7 +221,7 @@ function pile(l) {
 function flow(l) {
   let out = '', t = [];
   const ms = x => Date.parse(shotAt(x).slice(0, 16) + ':00Z'), cut = () => { const o = inOrder(t); t = []; pvl.push(...o.map(([p, r]) => [p, r.id])); let g = []; for (const x of o) { if (g.length && ms(x) - ms(g[g.length - 1]) > 18e5) { out += pile(g); g = []; } g.push(x); } if (g.length) out += pile(g); };
-  for (const r of l) { const said = r.title || r.memo || +r.amount || !r.photos.length, home = r.id.startsWith('w_'); if (!r.photos.length || said || home) cut(); t.push(...r.photos.map(p => [p, r])); if (said || home) cut(); if (said) out += ev(r); else if (home) out += `<p class="by">${esc(hmOf(r))}　妻の写真</p>`; }
+  for (const r of l) { const said = r.title || r.memo || +r.amount || !r.photos.length, home = r.id.startsWith('w_'); if (!r.photos.length || said || home) cut(); t.push(...r.photos.map(p => [p, r])); if (said || home) cut(); if (said) out += ev(r); else if (home) out += `<p class="by">${esc(hmOf(r))}　らこしの写真</p>`; }
   cut(); return out;
 }
 function dayHead(day, l) {
@@ -245,7 +245,7 @@ function nowBox() {
   const n = clock(), l = line(recMain().filter(r => !r.id.startsWith('w_'))).pop(), next = onTrip() && plan(n.date).find(x => !x.done && mins(x.time) !== null && mins(x.time) > mins(n.hm));
   if (!l && !next) return '';
   const t = l && Date.parse(`${l.date}T${hmOf(l) || '12:00'}:00${onTrip(Date.parse(l.at)) ? '+08:00' : '+09:00'}`), g = l && Math.max(0, Math.round((Date.now() - t) / 6e4)), ago = g < 60 ? `${g}分前` : g < 1440 ? `${Math.floor(g / 60)}時間前` : `${Math.floor(g / 1440)}日前`;
-  return `<section class="nowb">${l ? `<small>最後の記録　${ago}</small><b>${esc(spotName(l) || '移動中など')}</b><span>${md(l.date)} ${esc(hmOf(l))}　${esc(l.who || '')}</span>` : ''}${next ? `<p>次の予定　<b>${esc(next.time)}　${esc(info(next).ja)}</b></p>` : ''}${onTrip() ? '<small>時刻は中国の時刻です。日本はこれより1時間進んでいます。</small>' : ''}</section>`;
+  return `<section class="nowb">${l ? `<small>最後の記録　${ago}</small><b>${esc(spotName(l) || '移動中など')}</b><span>${md(l.date)} ${esc(hmOf(l))}　${esc(nick(l.who))}</span>` : ''}${next ? `<p>次の予定　<b>${esc(next.time)}　${esc(info(next).ja)}</b></p>` : ''}${onTrip() ? '<small>時刻は中国の時刻です。日本はこれより1時間進んでいます。</small>' : ''}</section>`;
 }
 VIEW.record = () => {
   const list = recMain(), top = `<div class="seg s3">${[['all', '旅の流れ'], ['photo', '写真'], ['money', 'お金']].map(([v, t]) => `<button data-a="rec" data-v="${v}" aria-pressed="${v === S.rec}">${t}</button>`).join('')}</div>`;
