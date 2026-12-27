@@ -128,17 +128,19 @@ function fromUrl(s) {
 const decodeSafe = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
 function fromText(t) {
   const url = (MAPURL.exec(t) || [''])[0], rest = t.replace(/https?:\/\/\S+/g, '\n').replace(/查看详情|点击查看|>>|#百度地图#|\[?百度地图\]?|来自百度地图|Appleマップ|Apple Maps/g, '\n'), m = /(?:这里是|我在)\s*([^：:\n]+)[：:]?\s*([^\n]*)/.exec(rest);
-  const p = m ? { zh: m[1].trim(), addr: m[2].trim() } : rest.trim() ? readPaste(rest) : { zh: '', addr: '' }, u = url ? fromUrl(url) : {};
+  /* iPhoneの百度の「更多」から渡される文: 分享地点: / 名前 / 住所（ないときは名前がもう一度） / リンク */
+  const g = /分享地点\s*[：:]([\s\S]*)/.exec(rest), gl = g ? g[1].split('\n').map(x => x.trim()).filter(Boolean) : [];
+  const p = gl.length ? { zh: gl[0], addr: gl.slice(1).find(x => x !== gl[0]) || '' } : m ? { zh: m[1].trim(), addr: m[2].trim() } : rest.trim() ? readPaste(rest) : { zh: '', addr: '' }, u = url ? fromUrl(url) : {};
   if (NONAME.test(p.zh)) p.zh = '';
   return { url, name: u.name || '', zh: p.zh || u.zh || '', addr: p.addr || u.addr || '', at: u.at || null };
 }
 let L = null; // 読み取ったもの
 function lopen(t = '') {
   L = null;
-  sheet('地図のリンクから入れる', `<p class="sub">百度地図かAppleマップで場所を開き、「共有」からコピーします。文ごと貼ってもかまいません。</p><button class="btn go" data-a="lpaste" style="margin-top:10px">コピーしたものを貼る</button>${area('lt', '貼る欄（指で長押しして貼ってもかまいません）', t)}<p id="ls" class="sub" style="margin-top:8px" role="status" aria-live="polite"></p>${field('ln', '記録に出す名前')}${field('la', '住所（分かれば）', '', 'lang="zh-Hans"')}<label class="chk"><input type="checkbox" id="lp"><span><b>行き先にも入れる</b><br><span class="sub">入れなければ、記録だけに残ります。</span></span></label>`, '<button class="btn save" data-a="lset">この場所にする</button>', 'link');
+  sheet('地図のリンクから入れる', `<p class="sub">百度地図かAppleマップで場所を開き、「共有」からコピーします。百度の「复制链接」はリンクだけなので、名前はご自分で入れます。共有の文ごと貼ると、名前も入ります。</p><button class="btn go" data-a="lpaste" style="margin-top:10px">コピーしたものを貼る</button>${area('lt', '貼る欄（指で長押しして貼ってもかまいません）', t)}<p id="ls" class="sub" style="margin-top:8px" role="status" aria-live="polite"></p>${field('ln', '記録に出す名前')}${field('la', '住所（分かれば）', '', 'lang="zh-Hans"')}<label class="chk"><input type="checkbox" id="lp"><span><b>行き先にも入れる</b><br><span class="sub">入れなければ、記録だけに残ります。</span></span></label>`, '<button class="btn save" data-a="lset">この場所にする</button>', 'link');
   if (t) lread();
 }
-const lput = (id, v) => { const e = $('#' + id); if (e && v && (!e.value || e.value === e.dataset.auto)) e.value = e.dataset.auto = v; };
+const lput = (id, v) => { const e = $('#' + id); if (e && (!e.value || e.value === e.dataset.auto)) e.value = e.dataset.auto = v || ''; };
 async function lread() {
   const t = val('lt'), say = s => { if ($('#ls')) $('#ls').textContent = s; }; if (!t) { L = null; return say(''); }
   const me = L = fromText(t), show = () => { lput('ln', L.name || L.zh); lput('la', L.addr); };
