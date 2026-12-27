@@ -1,6 +1,6 @@
 // 全ファイルを最初に保存し、以後は保存したものから開く。
 // ファイルを差し替えたら VERSION を必ず変える。
-const VERSION = '2026-12-27o';
+const VERSION = '2026-12-27p';
 const PREFIX = 'tabimado-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./index.html', './app.css', './app.js', './sync.js', './photo.js', './kiroku.js', './shashin.json', './data.json', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];

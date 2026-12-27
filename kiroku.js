@@ -137,7 +137,7 @@ function fromText(t) {
 let L = null; // 読み取ったもの
 function lopen(t = '') {
   L = null;
-  sheet('地図のリンクから入れる', `<p class="sub">百度地図かAppleマップで場所を開き、「共有」からコピーします。百度の「复制链接」はリンクだけなので、名前はご自分で入れます。共有の文ごと貼ると、名前も入ります。</p><button class="btn go" data-a="lpaste" style="margin-top:10px">コピーしたものを貼る</button>${area('lt', '貼る欄（指で長押しして貼ってもかまいません）', t)}<p id="ls" class="sub" style="margin-top:8px" role="status" aria-live="polite"></p>${field('ln', '記録に出す名前')}${field('la', '住所（分かれば）', '', 'lang="zh-Hans"')}<label class="chk"><input type="checkbox" id="lp"><span><b>行き先にも入れる</b><br><span class="sub">入れなければ、記録だけに残ります。</span></span></label>`, '<button class="btn save" data-a="lset">この場所にする</button>', 'link');
+  sheet('地図のリンクから入れる', `<p class="sub">百度地図かAppleマップで場所を開き、「共有」からコピーします。百度の「复制链接」はリンクだけなので、名前はご自分で入れます。共有の文ごと貼ると、名前も入ります。</p><button class="btn go" data-a="lpaste" style="margin-top:10px">コピーしたものを貼る</button>${area('lt', '貼る欄（指で長押しして貼ってもかまいません）', t)}<p id="ls" class="sub" style="margin-top:8px" role="status" aria-live="polite"></p>${field('ln', '記録に出す名前')}${field('la', '住所（分かれば）', '', 'lang="zh-Hans"')}<label class="chk"><input type="checkbox" id="lp"><span><b>行き先にも入れる</b><br><span class="sub">入れなければ、記録だけに残ります。</span></span></label>`, (S.wids || []).length ? '<button class="btn save" data-a="lset">この場所にする</button>' : '<button class="btn save" data-a="lgo">いまの時刻で記録に残す</button><button class="btn" data-a="lset">場所を選ぶだけ</button>', 'link');
   if (t) lread();
 }
 const lput = (id, v) => { const e = $('#' + id); if (e && (!e.value || e.value === e.dataset.auto)) e.value = e.dataset.auto = v || ''; };
@@ -235,7 +235,7 @@ function story(l) {
     const key = x => spotKey(spot(x) ? { pid: spot(x).id } : x), home = x => x.id.startsWith('w_') && !key(x), k = key(r), p = spot(r); let j = i + 1; while (j < l.length && l[j].date === day && (home(l[j]) || (key(l[j]) === k && !home(r)))) j++;
     const g = l.slice(i, j), us = g.filter(x => !home(x)), a = hmOf(g[0]), z = hmOf((us.length ? us : g).slice(-1)[0]), first = p && !seen.has(day + k), x = first && pic(p); if (p) seen.add(day + k);
     const time = a === z ? a : `${a}〜${z}`, own = us.filter(canEdit).map(x => x.id).join(' ');
-    out += `<section class="st">${x ? `<button class="stp" data-a="place" data-v="${p.id}"><img src="${x.src}" alt="${esc(short(p.ja))}の写真"><span><small>${esc(time)}</small>${esc(short(p.ja))}</span></button>${credit(x)}` : `<h3><small>${esc(time)}</small>${p ? `<button data-a="place" data-v="${p.id}">${esc(short(p.ja))}</button>` : key(r)[0] === '=' && lkAt(g) ? `<button data-a="lshow" data-v="${esc(r.place)}">${esc(r.place)}</button>` : esc(r.place || (home(r) ? '日本から' : '移動中など'))}</h3>`}${first && (p.about || p.rec) ? `<p class="abt">${esc(p.about || p.rec.text)}</p>` : ''}${flow(g)}<div class="stf"><button data-a="qre" data-v="${g[g.length - 1].id}">ここにひとこと</button>${own && !viewer() ? `<button data-a="where" data-v="${own}">${k ? '場所を直す' : '場所を選ぶ'}</button>` : ''}</div></section>`; i = j;
+    out += `<section class="st">${x ? `<button class="stp" data-a="place" data-v="${p.id}"><img src="${x.src}" alt="${esc(short(p.ja))}の写真"><span><small>${esc(time)}</small>${esc(short(p.ja))}</span></button>${credit(x)}` : `<h3><small>${esc(time)}</small>${p ? `<button data-a="place" data-v="${p.id}">${esc(short(p.ja))}</button>` : key(r)[0] === '=' && lkAt(g) ? `<button data-a="lshow" data-v="${esc(r.place)}">${esc(r.place)}</button>` : esc(r.place || (home(r) ? '日本から' : '移動中など'))}</h3>`}${first && (p.about || p.rec) ? `<p class="abt">${esc(p.about || p.rec.text)}</p>` : ''}${!p && lkAt(g)?.addr ? `<p class="abt" lang="zh-Hans">${esc(lkAt(g).addr)}</p>` : ''}${flow(g)}<div class="stf"><button data-a="qre" data-v="${g[g.length - 1].id}">ここにひとこと</button>${own && !viewer() ? `<button data-a="where" data-v="${own}">${k ? '場所を直す' : '場所を選ぶ'}</button>` : ''}</div></section>`; i = j;
   }
   return out;
 }
@@ -274,7 +274,7 @@ Object.assign(A, {
   cdel: async v => { const r = R.find(x => x.id === v); if (!canEdit(r)) return; const p = r.ph; r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); if ($('#cl')) $('#cl').innerHTML = talkList(p); render(true); toast('コメントを消しました。', async () => { delete r.deleted; await put('records', r); changed(); if ($('#cl')) $('#cl').innerHTML = talkList(p); }); },
   qre: v => { S.re = v || null; qtop(); if (v) $('#qt')?.focus(); },
   where: v => where(v ? v.split(' ') : []), wset, wname: () => { const t = val('wn'); return t ? wset('=' + t) : toast('名前を入れてください。'); },
-  lopen: () => lopen(), lset, lshow, ladd,
+  lopen: () => lopen(), lset, lgo: async () => { if (!val('ln')) return toast('名前を入れてください。'); await lset(); S.rday = ''; await A.arrive(); $('#main').scrollTop = 1e9; }, lshow, ladd,
   lpaste: async () => { try { const t = await navigator.clipboard.readText(); if (!t.trim()) return toast('コピーしたものがありません。'); if (!$('#lt')) return; $('#lt').value = t; for (const i of ['ln', 'la']) $('#' + i).value = ''; lread(); } catch (e) { $('#lt')?.focus(); toast('下の欄を長押しして貼ってください。'); } },
   fp: v => { $('#fpid').value = v[0] === '=' ? '' : v; $('#fplace').value = v[0] === '=' ? v.slice(1) : ''; readForm(); document.querySelectorAll('#sheet .cand').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
 });
