@@ -190,7 +190,7 @@ const picks = () => { const l = Object.values(PIC); return l.length ? `<div clas
 const recMain = () => recs().filter(r => !r.ph);
 const talks = p => R.filter(r => r.ph === p && !r.deleted).sort((a, b) => String(a.at).localeCompare(String(b.at)));
 const cutS = (t, n) => { const a = [...t.replace(/\s+/g, ' ')]; return a.length > n ? a.slice(0, n).join('') + '…' : t; };
-const bub = (p, n) => { const l = talks(p), x = l[l.length - 1]; return x ? `<span class="bub ${WC[x.who] || 'wa'}">${esc(cutS(x.memo, n))}${l.length > 1 ? `<i>${l.length}</i>` : ''}</span>` : ''; };
+const bub = (p, n) => { const l = talks(p), x = l[l.length - 1]; return x ? `<span class="bub ${WC[x.who] || 'wa'}"><b>${esc(cutS(x.memo, n))}</b>${l.length > 1 ? `<i>${l.length}</i>` : ''}</span>` : ''; };
 const talkList = p => talks(p).map(x => `<div class="say ${WC[x.who] || 'wa'}"><span><i>${esc(nick(x.who))}</i>${esc(x.memo)}</span>${canEdit(x) ? `<button data-a="cdel" data-v="${x.id}">消す</button>` : ''}</div>`).join('');
 function talk(p) {
   const r = R.find(x => x.photos.includes(p) && !x.deleted); if (!r) return;
@@ -208,15 +208,16 @@ document.addEventListener('contextmenu', e => { if (e.target.closest('.tl,.pvs')
 /* ---------- 流れ ---------- */
 const WC = { 本人: 'wa', 娘: 'wb', 妻: 'wc' };
 const ev = r => `<div class="ev ${WC[r.who] || 'wa'}${r.id.startsWith('w_') ? ' yo' : ''}" data-r="${r.id}"><button data-a="recopen" data-v="${r.id}"><span class="evh"><b>${esc(hmOf(r))}</b>${r.who ? `<i>${esc(nick(r.who))}</i>` : ''}${['ひとこと', '写真'].includes(r.kind) ? '' : `<span>${esc(r.kind)}</span>`}${r.priv ? '<span>自分だけ</span>' : ''}</span>${r.title ? `<strong>${esc(r.title)}</strong>` : ''}${+r.amount ? `<span class="am">${cny(r.amount)}<small>約${yen(r.amount)}</small></span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}</button></div>`;
-const grid = l => l.length ? `<div class="tls n${Math.min(3, l.length)}">${l.map(([p, r]) => `<button class="tl" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}"${l.length > 1 ? ' data-thumb="1"' : ''} alt="">${bub(p, l.length > 2 ? 5 : 10)}</button>`).join('')}</div>` : '';
+const grid = l => l.length ? `<div class="tls n${Math.min(3, l.length)}">${l.map(([p, r]) => `<button class="tl" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}"${l.length > 1 ? ' data-thumb="1"' : ''} alt="">${bub(p, 24)}</button>`).join('')}</div>` : '';
 // 撮った順。近い時刻の写真は、紙の写真のように少しずつ傾けて重ねる
 const shotAt = ([p, r]) => r.pt && r.pt[p] || `${r.date}T${hmOf(r)}:00`;
 const inOrder = l => l.slice().sort((a, b) => shotAt(a).localeCompare(shotAt(b)));
-const tilt = id => { let h = 7; for (const c of id) h = h * 31 + c.charCodeAt(0) >>> 0; return 2 + h % 6; };
+const tilt = id => { let h = 7; for (const c of id) h = h * 31 + c.charCodeAt(0) >>> 0; return 1 + h % 3; };
 function pile(l) {
   if (l.length < 2) return grid(l);
-  const n = Math.min(6, l.length), rows = n > 3 ? 2 : 1, per = Math.ceil(n / rows), w = per > 2 ? 41 : 52, high = rows > 1 ? w * 1.82 : w * 1.14;
-  return `<div class="pile" style="aspect-ratio:${(100 / high).toFixed(3)}">${l.slice(0, n).map(([p, r], i) => { const row = i / per | 0, m = row ? n - per : per, c = i % per, x = m > 1 ? 3 + c * (94 - w) / (m - 1) : (100 - w) / 2; return `<button class="tl" style="width:${w}%;left:${x.toFixed(1)}%;top:${(row ? 45 : 5) + (c % 2) * 2.5}%;transform:rotate(${(i % 2 ? 1 : -1) * tilt(p)}deg)" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}" data-thumb="1" alt="">${bub(p, 6)}</button>`; }).join('')}<span class="cnt">${l.length}枚</span></div>`;
+  // 6枚までは2列、それより多いときは3列で9枚まで。重なりは端だけにして、どの写真も見えるようにする
+  const n = Math.min(9, l.length), per = n > 6 ? 3 : 2, rows = Math.ceil(n / per), w = per > 2 ? 36 : 51.5, step = w * .93, high = w + (rows - 1) * step + 5;
+  return `<div class="pile" style="aspect-ratio:${(100 / high).toFixed(3)}">${l.slice(0, n).map(([p, r], i) => { const row = i / per | 0, m = Math.min(per, n - row * per), c = i % per, gap = (99 - w) / (per - 1), x = (100 - w - (m - 1) * gap) / 2 + c * gap; return `<button class="tl" style="width:${w}%;left:${x.toFixed(1)}%;top:${((row * step + 1.5 + (c % 2) * 2) / high * 100).toFixed(1)}%;transform:rotate(${(i % 2 ? 1 : -1) * tilt(p)}deg)" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}" data-thumb="1" alt="">${bub(p, 24)}</button>`; }).join('')}${l.length > n ? `<span class="cnt">ほか${l.length - n}枚</span>` : ''}</div>`;
 }
 function flow(l) {
   let out = '', t = [];

@@ -50,12 +50,16 @@ const recs = () => live(R).sort((a, b) => (b.date + b.at).localeCompare(a.date +
 // 先に渡した予定ファイルの「番地 未確認」は、住所が分かったので出さない
 const fixAura = x => x.place === 'aura' && x.tag === '番地 未確認' ? { ...x, tag: '', note: x.note === '番地を確かめてから行く。同じ富民路に气剧もある' ? '富民路271-2号。同じ271号に气剧もある' : x.note } : x;
 function plan(day) {
-  const l = byId(D.plan, U.items).map((x, i) => ({ pos: (i + 1) * 1000, ...x, ...U.edits[x.id] })).map(fixAura)
+  let l = byId(D.plan, U.items).map((x, i) => ({ pos: (i + 1) * 1000, ...x, ...U.edits[x.id] })).map(fixAura)
     .filter(x => !x.off && (!day || x.day === day)).sort((a, b) => a.pos - b.pos);
+  // 組み直した工程(kt は作った時刻)がある日は、それより前にカードから足した予定と、前の工程の残りを出さない。同期の順番やアプリの版に左右されない
+  const kt = {}; l.forEach(x => { if (+x.kt) kt[x.day] = Math.max(kt[x.day] || 0, +x.kt); });
+  l = l.filter(x => { const t = kt[x.day]; if (!t || +x.kt === t) return true; if (/^s\d\w$/.test(x.id)) return false; return !(x.place && madeAt(x.id) < t); });
   // 時刻の順。時刻のない予定は、それより前に置いた予定のあとに残す
   const at = {}; l.forEach(x => { const m = at[x.day] || ''; x.tk = hasTime(x) ? x.time.padStart(5, '0') : m; if (x.tk > m) at[x.day] = x.tk; });
   return l.sort((a, b) => a.day.localeCompare(b.day) || a.tk.localeCompare(b.tk));
 }
+const madeAt = id => parseInt(String(id).slice(1, 9), 36) || 0;
 const hasTime = x => /^\d\d?:\d\d$/.test(x.time || '');
 const edit = (id, o) => { U.edits[id] = { ...U.edits[id], ...o }; return saveU(); };
 const info = it => { const p = it.place && place(it.place); return { ja: it.title || (p && p.ja) || '', zh: it.zh || (p && p.zh) || '', addr: it.addr || (p && p.addr) || '', p }; };
@@ -343,6 +347,8 @@ function dmapDraw() {
   c.width = Math.round(w * r); c.height = Math.round(h * r); g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#f4f6f1'; g.fillRect(0, 0, w, h);
   // 同じ場所の予定は1つの印にまとめる
   const pins = [], ord = []; DM.forEach((x, i) => { const at = itemAt(x); if (!at) return; let p = pins.find(p => meters(p.at, at) < 60); if (!p) pins.push(p = { at, no: [], name: (marks().find(m => posOf(m) && meters(posOf(m).at, at) < 150)?.ja || info(x).ja).replace(/（.*?）/g, '') }); p.no.push(i + 1); if (ord[ord.length - 1] !== p) ord.push(p); });
+  // 同じ場所に何度か寄るときは、丸を横に伸ばして番号が全部入るようにする
+  const R = 15, NF = '700 15px "Hiragino Sans","Noto Sans JP",sans-serif'; g.font = NF; for (const p of pins) { p.t = p.no.join('・'); p.h = p.no.length > 1 ? g.measureText(p.t).width / 2 + 9 : R; }
   if (!pins.length) return;
   // 離れた場所は外して、まとまっている所を大きく出す
   const span = l => Math.max(...l.map(a => Math.max(...l.map(b => meters(a.at, b.at))))); let core = pins.slice();
@@ -352,18 +358,18 @@ function dmapDraw() {
   const line = l => { g.beginPath(); for (let i = 0; i < l.length; i += 2) g[i ? 'lineTo' : 'moveTo'](X(l[i + 1]), Y(l[i])); g.stroke(); };
   g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#b9dcea'; for (const v of D.map.water) { g.lineWidth = Math.max(2, v.w * ppm); v.l.forEach(line); }
   for (const pass of [0, 1]) for (const v of D.map.roads) { g.strokeStyle = pass ? '#ffffff' : '#c9d2cc'; g.lineWidth = Math.max(pass ? 1 : 2, Math.min(9, 14 * ppm) + (pass ? 0 : 2)); v.l.forEach(line); }
-  const R = 15, lim = (v, z) => Math.min(z - 24, Math.max(24, v));
-  for (const p of pins) { p.rx = X(p.at[1]); p.ry = Y(p.at[0]); p.x = lim(p.rx, w); p.y = lim(p.ry, h); p.out = Math.hypot(p.x - p.rx, p.y - p.ry) > 4; }
-  for (let n = 0; n < 60; n++) for (const p of pins) for (const q of pins) { if (p === q) continue; let dx = q.x - p.x, dy = q.y - p.y, e = Math.hypot(dx, dy); if (e >= 2 * R + 6) continue; if (!e) { dx = 1; e = 1; } const s = (2 * R + 6 - e) / 2; p.x = lim(p.x - dx / e * s, w); p.y = lim(p.y - dy / e * s, h); q.x = lim(q.x + dx / e * s, w); q.y = lim(q.y + dy / e * s, h); }
-  const box = pins.map(p => [p.x - R - 3, p.y - R - 3, 2 * R + 6, 2 * R + 6]), free = (x, y, a, b) => !(x < 3 || y < 3 || x + a > w - 3 || y + b > h - 3 || box.some(q => x < q[0] + q[2] && x + a > q[0] && y < q[1] + q[3] && y + b > q[1]));
+  const lim = (v, z, q = 24) => Math.min(z - q, Math.max(q, v));
+  for (const p of pins) { p.rx = X(p.at[1]); p.ry = Y(p.at[0]); p.x = lim(p.rx, w, p.h + 9); p.y = lim(p.ry, h); p.out = Math.hypot(p.x - p.rx, p.y - p.ry) > 4; }
+  for (let n = 0; n < 80; n++) for (const p of pins) for (const q of pins) { if (p === q) continue; const dx = q.x - p.x, dy = q.y - p.y, ox = p.h + q.h + 6 - Math.abs(dx), oy = 2 * R + 6 - Math.abs(dy); if (ox <= 0 || oy <= 0) continue; const f = (dx || 1) > 0 ? 1 : -1, e = (dy || 1) > 0 ? 1 : -1; if (ox < oy) { p.x = lim(p.x - f * ox / 2, w, p.h + 9); q.x = lim(q.x + f * ox / 2, w, q.h + 9); } else { p.y = lim(p.y - e * oy / 2, h); q.y = lim(q.y + e * oy / 2, h); } }
+  const box = pins.map(p => [p.x - p.h - 3, p.y - R - 3, 2 * p.h + 6, 2 * R + 6]), free = (x, y, a, b) => !(x < 3 || y < 3 || x + a > w - 3 || y + b > h - 3 || box.some(q => x < q[0] + q[2] && x + a > q[0] && y < q[1] + q[3] && y + b > q[1]));
   const text = (s, x, y, col, font) => { g.font = font; g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.95)'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
-  for (let i = 1; i < ord.length; i++) { const p = ord[i - 1], q = ord[i], z = Math.atan2(q.y - p.y, q.x - p.x), ex = (p.x + q.x) / 2, ey = (p.y + q.y) / 2; g.setLineDash([7, 6]); g.lineWidth = 3; g.strokeStyle = '#1c4fa0'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); g.setLineDash([]); g.fillStyle = '#1c4fa0'; g.beginPath(); g.moveTo(ex + Math.cos(z) * 8, ey + Math.sin(z) * 8); g.lineTo(ex + Math.cos(z + 2.5) * 8, ey + Math.sin(z + 2.5) * 8); g.lineTo(ex + Math.cos(z - 2.5) * 8, ey + Math.sin(z - 2.5) * 8); g.fill(); }
+  for (let i = 1; i < ord.length; i++) { if (meters(ord[i - 1].at, ord[i].at) > 4e4) continue; const p = ord[i - 1], q = ord[i], z = Math.atan2(q.y - p.y, q.x - p.x), ex = (p.x + q.x) / 2, ey = (p.y + q.y) / 2; g.setLineDash([7, 6]); g.lineWidth = 3; g.strokeStyle = '#1c4fa0'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); g.setLineDash([]); g.fillStyle = '#1c4fa0'; g.beginPath(); g.moveTo(ex + Math.cos(z) * 8, ey + Math.sin(z) * 8); g.lineTo(ex + Math.cos(z + 2.5) * 8, ey + Math.sin(z + 2.5) * 8); g.lineTo(ex + Math.cos(z - 2.5) * 8, ey + Math.sin(z - 2.5) * 8); g.fill(); }
   g.textBaseline = 'middle';
-  for (const p of pins) { g.font = '700 13px ' + F; const s = p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name, m = g.measureText(s).width, at = [[p.x - m / 2, p.y + R + 11], [p.x - m / 2, p.y - R - 11], [p.x + R + 6, p.y], [p.x - R - 6 - m, p.y], [Math.max(4, Math.min(w - m - 4, p.x - m / 2)), p.y + R + 11], [Math.max(4, Math.min(w - m - 4, p.x - m / 2)), p.y - R - 11]].find(q => free(q[0], q[1] - 8, m, 16)); if (at) { box.push([at[0], at[1] - 8, m, 16]); text(s, at[0], at[1], '#10231f', '700 13px ' + F); } }
+  for (const p of pins) { g.font = '700 13px ' + F; const s = p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name, m = g.measureText(s).width, at = [[p.x - m / 2, p.y + R + 11], [p.x - m / 2, p.y - R - 11], [p.x + p.h + 6, p.y], [p.x - p.h - 6 - m, p.y], [Math.max(4, Math.min(w - m - 4, p.x - m / 2)), p.y + R + 11], [Math.max(4, Math.min(w - m - 4, p.x - m / 2)), p.y - R - 11]].find(q => free(q[0], q[1] - 8, m, 16)); if (at) { box.push([at[0], at[1] - 8, m, 16]); text(s, at[0], at[1], '#10231f', '700 13px ' + F); } }
   for (const s of D.map.st) { const x = X(s.at[1]), y = Y(s.at[0]); if (x < 0 || y < 0 || x > w || y > h) continue; g.fillStyle = '#6b5b95'; if (free(x - 4, y - 4, 8, 8)) g.fillRect(x - 3, y - 3, 6, 6); const n = s.n + '駅'; g.font = '500 11px ' + F; const m = g.measureText(n).width; if (free(x + 6, y - 7, m, 14)) { box.push([x + 6, y - 7, m, 14]); text(n, x + 6, y, '#5a4a86', '500 11px ' + F); } }
   for (const p of pins) {
-    if (p.out) { const z = Math.atan2(p.ry - p.y, p.rx - p.x); g.fillStyle = d.color; g.beginPath(); g.moveTo(p.x + Math.cos(z) * (R + 8), p.y + Math.sin(z) * (R + 8)); g.lineTo(p.x + Math.cos(z + .6) * R, p.y + Math.sin(z + .6) * R); g.lineTo(p.x + Math.cos(z - .6) * R, p.y + Math.sin(z - .6) * R); g.fill(); }
-    g.beginPath(); g.arc(p.x, p.y, R, 0, 7); g.fillStyle = d.color; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke(); const s = p.no.join('・'); g.font = `700 ${s.length > 3 ? 10 : s.length > 1 ? 12 : 16}px ${F}`; g.fillStyle = d.ink; g.textAlign = 'center'; g.fillText(s, p.x, p.y + .5); g.textAlign = 'left';
+    if (p.out) { const z = Math.atan2(p.ry - p.y, p.rx - p.x), ux = Math.abs(Math.cos(z)) > .7 ? Math.sign(Math.cos(z)) : 0, uy = ux ? 0 : Math.sign(Math.sin(z)), ax = p.x + ux * (p.h + 7), ay = p.y + uy * (R + 7); g.fillStyle = d.color; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax - ux * 9 + uy * 8, ay - uy * 9 + ux * 8); g.lineTo(ax - ux * 9 - uy * 8, ay - uy * 9 - ux * 8); g.fill(); }
+    g.beginPath(); g.arc(p.x - p.h + R, p.y, R, Math.PI / 2, Math.PI * 1.5); g.arc(p.x + p.h - R, p.y, R, -Math.PI / 2, Math.PI / 2); g.closePath(); g.fillStyle = d.color; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke(); g.font = NF; g.fillStyle = d.ink; g.textAlign = 'center'; g.fillText(p.t, p.x, p.y + .5); g.textAlign = 'left';
   }
 }
 
