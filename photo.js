@@ -159,9 +159,9 @@ function pvopen(id) {
   v.innerHTML = `<div class="pvs">${pvl.map(() => '<div><img alt=""><p hidden>写真はまだ届いていません。</p></div>').join('')}</div><div class="pvc"></div><div class="pva"></div>`;
   v.hidden = false; const s = v.firstChild; s.scrollLeft = i * s.clientWidth;
   let cur = -1; const see = () => {
-    const k = Math.max(0, Math.min(pvl.length - 1, Math.round(s.scrollLeft / s.clientWidth))); if (k === cur) return; cur = k;
+    const k = Math.max(0, Math.min(pvl.length - 1, Math.round(s.scrollLeft / s.clientWidth))); if (k === cur || v.hidden || !pvl[k] || !s.isConnected) return; cur = k;
     [...s.children].forEach((c, n) => { const g = c.firstChild, id = pvl[n][0]; if (Math.abs(n - k) <= 1) { if (!g.src) photoURL(id).then(u => { if (u) { g.src = u; c.lastChild.hidden = true; } else c.lastChild.hidden = false; }).catch(() => {}); } else if (Math.abs(n - k) > 3 && g.src) { g.removeAttribute('src'); drop(id); } });
-    const r = R.find(x => x.id === pvl[k][1]), my = r && canEdit(r); v.querySelector('.pva').innerHTML = `<button data-a="pvclose">閉じる</button><button data-a="talk" data-v="${pvl[k][0]}">コメント</button>${my ? `<button data-a="pvedit" data-v="${r.id}">書き直す</button><button data-a="phrm" data-v="${pvl[k][0]}">消す</button>` : ''}`; v.querySelector('.pvc').innerHTML = r ? `<b>${esc(hmOf(r))}　${esc(spotName(r))}</b><span>${md(r.date)}${r.who ? '　' + esc(nick(r.who)) : ''}　${k + 1}/${pvl.length}</span>${r.title ? `<span>${esc(r.title)}</span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}${talks(pvl[k][0]).map(x => sayOne(x)).join('')}` : ''; saw([pvl[k][1], ...talks(pvl[k][0]).map(x => x.id)]);
+    const r = R.find(x => x.id === pvl[k][1]), my = r && canEdit(r); v.querySelector('.pva').innerHTML = `<button data-a="pvclose">閉じる</button><button data-a="talk" data-v="${pvl[k][0]}">コメント</button>${my ? `${viewer() ? '' : `<button data-a="pwhere" data-v="${pvl[k][0]}">場所を直す</button>`}<button data-a="pvedit" data-v="${r.id}">書き直す</button><button data-a="phrm" data-v="${pvl[k][0]}">消す</button>` : ''}`; v.querySelector('.pvc').innerHTML = r ? `<b>${esc(hmOf(r))}　${esc(spotName(r))}</b><span>${md(r.date)}${r.who ? '　' + esc(nick(r.who)) : ''}　${k + 1}/${pvl.length}</span>${r.title ? `<span>${esc(r.title)}</span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}${talks(pvl[k][0]).map(x => sayOne(x)).join('')}` : ''; saw([pvl[k][1], ...talks(pvl[k][0]).map(x => x.id)]);
   };
   s.addEventListener('scroll', see, { passive: true }); see();
 }
@@ -176,6 +176,6 @@ async function rmPhoto(id) {
 // 消した記録は、「元に戻す」が消えたあとで写真ごと片づける
 async function purge(wait = 10000) {
   const l = R.filter(x => x.deleted && Date.now() - x.deleted >= wait); if (!l.length) return;
-  for (const r of l) { for (const p of r.photos) { await del('photos', p); await del('photos', 'o_' + p); gone(p); } await del('records', r.id); }
+  for (const r of l) { for (const p of r.photos) { if (R.some(x => !x.deleted && x.photos.includes(p))) continue; await del('photos', p); await del('photos', 'o_' + p); gone(p); } await del('records', r.id); }
   R = R.filter(x => !l.includes(x)); if (wait) sync();
 }

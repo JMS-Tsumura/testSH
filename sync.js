@@ -103,7 +103,7 @@ async function apply(row) {
   if (kind === 'rec') {
     const old = R.find(x => x.id === id);
     if (old && old.priv) return false;
-    if (!d) { if (old) { R = R.filter(x => x !== old); for (const p of old.photos) await del('photos', p); await del('records', id); } }
+    if (!d) { if (old) { R = R.filter(x => x !== old); for (const p of old.photos) if (!R.some(x => !x.deleted && x.photos.includes(p))) await del('photos', p); await del('records', id); } }
     else { if (!old && Y.nwon && d.who && AU && d.who !== AU.who) (Y.nw ||= {})[id] = 1; await put('records', d); setIn(R, d); for (const p of d.photos) if (!(await get('photos', p))) Y.up[p] = 1; }
   } else if (kind === 'pnote') {
     if (d) U.pnotes[id] = d; else delete U.pnotes[id];

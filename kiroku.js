@@ -99,18 +99,87 @@ async function post(o, text) {
 }
 
 /* ---------- 訪問地を選び直す ---------- */
-function where(ids) {
-  S.wids = ids; const r = ids.length && R.find(x => x.id === ids[0]), n = r ? { date: r.date, hm: hmOf(r) } : clock();
+// ph に写真の番号があるときは、その写真だけを直す
+function where(ids, ph = []) {
+  S.wids = ids; S.wph = ph; const all = inOrder(ids.map(liveRec).filter(Boolean).flatMap(x => x.photos.map(p => [p, x]))), one = ph.length && all.find(x => x[0] === ph[0]);
+  const r = one ? one[1] : ids.length && R.find(x => x.id === ids[0]), n = r ? { date: r.date, hm: one ? shotAt(one).slice(11, 16) : hmOf(r) } : clock();
   const l = cands(n.date, n.hm, r ? r.near : fresh() ? nearby(S.me.at) : [], ids), v = r ? spotKey(r) : cur().v;
-  sheet('どこの記録ですか', `${v && r ? `<p>いまは<b>「${esc(keyName(v))}」</b>になっています。</p>` : ''}${r ? `<p class="sub">${md(r.date)}　${esc(hmOf(r))}${ids.length > 1 ? `　${ids.length}件まとめて直します` : ''}　写真とコメントはそのまま残ります。</p>` : ''}${l.length ? '<p class="lab">近くと予定から選ぶ</p>' : ''}<div class="wl2" style="margin-top:6px">${byClock(l, n.date, n.hm).map(c => cbtn(c, 'wset', c.v === v)).join('')}</div><button class="btn go" data-a="lopen" style="margin-top:12px">地図のリンクから入れる</button><label class="f">すべての行き先から探す<input id="wq" autocomplete="off" placeholder="名前、街、種類"></label><div id="wr" class="wl2"></div><label class="f">行き先にない場所の名前<input id="wn" value="${esc(v[0] === '=' ? v.slice(1) : '')}"></label><div class="two" style="margin-top:12px"><button class="btn" data-a="wname">この名前にする</button><button class="btn" data-a="wset" data-v="">場所を付けない</button></div>`, '', 'where');
+  sheet('どこの記録ですか', `${v && r ? `<p>いまは<b>「${esc(keyName(v))}」</b>になっています。</p>` : ''}${r ? `<p class="sub">${md(r.date)}　${esc(hmOf(r))}　写真とコメントはそのまま残ります。</p>` : ''}${all.length && (all.length > 1 || ids.length > 1) ? `<p class="lab">直す写真</p><div class="wph">${all.map(([p]) => `<button data-a="wph" data-v="${p}" aria-pressed="${ph.includes(p)}" aria-label="この写真を選ぶ"><img data-photo="${p}" data-thumb="1" alt=""></button>`).join('')}</div><p id="wpn" class="sub" role="status" aria-live="polite">${wphText()}</p>` : ''}${l.length ? '<p class="lab">近くと予定から選ぶ</p>' : ''}<div class="wl2" style="margin-top:6px">${byClock(l, n.date, n.hm).map(c => cbtn(c, 'wset', c.v === v)).join('')}</div><button class="btn go" data-a="lopen" style="margin-top:12px">地図のリンクから入れる</button><label class="f">すべての行き先から探す<input id="wq" autocomplete="off" placeholder="名前、街、種類"></label><div id="wr" class="wl2"></div><label class="f">行き先にない場所の名前<input id="wn" value="${esc(v[0] === '=' ? v.slice(1) : '')}"></label><div class="two" style="margin-top:12px"><button class="btn" data-a="wname">この名前にする</button><button class="btn" data-a="wset" data-v="">場所を付けない</button></div>`, '', 'where');
   wfind();
 }
+const wphText = () => { const n = (S.wph || []).length, all = (S.wids || []).length; return n ? `選んだ${n}枚だけを直します。ほかの写真とひとことは、いまの場所のままです。` : `${all > 1 ? `${all}件まとめて直します。` : '全部まとめて直します。'}一部だけ直すときは、その写真を押してください。`; };
+function wph(p) {
+  const l = S.wph || []; S.wph = l.includes(p) ? l.filter(x => x !== p) : [...l, p];
+  document.querySelectorAll('.wph button').forEach(b => b.setAttribute('aria-pressed', S.wph.includes(b.dataset.v))); $('#wpn').textContent = wphText();
+}
+// 選んだ写真だけを、別の記録に分けて場所を付ける。コメントは写真に付いているので、一緒に動く
+async function wsetPh(ids, ph, v) {
+  const was = [], made = [];
+  for (const r of ids.map(liveRec).filter(x => x && x.photos.some(p => ph.includes(p)))) {
+    const go = r.photos.filter(p => ph.includes(p)), stay = r.photos.filter(p => !ph.includes(p)), said = r.title || r.memo || +r.amount || replies(r).length, pts = l => { const o = Object.fromEntries(l.filter(p => r.pt && r.pt[p]).map(p => [p, r.pt[p]])); return Object.keys(o).length ? { pt: o } : {}; };
+    const first = l => { const t = l.map(p => r.pt && r.pt[p]).filter(t => t && t.slice(0, 10) === r.date).sort()[0]; return t ? { hm: t.slice(11, 16) } : { hm: hmOf(r) }; };
+    was.push({ ...r }); if (!stay.length && !said) { await saveRec(setKey({ ...r }, v)); continue; }
+    const { pt, re, to, ...b } = r, n = setKey({ ...b, id: myId(), kind: '写真', title: '', memo: '', amount: '', cat: 'その他', photos: go, ...pts(go), ...first(go) }, v);
+    await saveRec(n); made.push(n.id); // 写真がどの記録にもない時を作らないよう、新しい方を先に残す
+    await saveRec({ ...b, ...(re ? { re } : {}), ...(to ? { to } : {}), photos: stay, ...pts(stay), ...(said ? {} : first(stay)), kind: r.kind === '写真' && !stay.length ? 'ひとこと' : r.kind });
+  }
+  for (const r of was) { const k = spotKey(r); if (k && k !== v && !R.some(x => !x.deleted && !x.ph && x.date === r.date && spotKey(x) === k)) await setNot(r.date, k, true); await setNot(r.date, v, false); }
+  close(); render(true); toast(`写真${ph.length}枚を${v ? `「${keyName(v)}」にしました。` : '、場所なしにしました。'}`, async () => {
+    for (const r of was) { await saveRec(r); await setNot(r.date, spotKey(r), false); }
+    for (const id of made) { const r = R.find(x => x.id === id); if (r) { r.photos = []; r.deleted = Date.now(); await put('records', r); changed(); } }
+    setTimeout(purge, 12000);
+  });
+}
+
+/* ---------- その日の記録を正として、「今日」の工程を直す ---------- */
+const recKey = r => spotKey(spot(r) ? { pid: spot(r).id } : r);
+// 記録を、動いた順の訪問地にまとめる。1時間以内に同じ場所の記録がまたあれば、続きとみなす
+function visited(day) {
+  const out = []; let none = 0;
+  for (const r of line(recMain().filter(r => r.date === day && !r.id.startsWith('w_') && !r.priv))) {
+    const k = recKey(r); if (!k) { none++; continue; }
+    const t = [hmOf(r).padStart(5, '0'), ...r.photos.map(p => r.pt && r.pt[p]).filter(t => t && t.slice(0, 10) === day).map(t => t.slice(11, 16))].filter(t => mins(t) !== null).sort(); if (!t.length) continue;
+    const a = t[0], z = t[t.length - 1], g = out.filter(x => x.k === k).pop();
+    if (g && (g === out[out.length - 1] || mins(a) - mins(g.z) <= 60)) { if (a < g.a) g.a = a; if (z > g.z) g.z = z; g.lk ||= r.lk; } else out.push({ k, a, z, lk: r.lk });
+  }
+  return { l: out.sort((x, y) => x.a.localeCompare(y.a)), none };
+}
+let KO = null; // { day, rows: [{ t, name, id?, v?, on, why }] }
+function koutei(day) {
+  const { l, none } = visited(day); if (!l.length) return toast('場所の付いた記録が、この日はまだありません。');
+  const now = plan(day), pool = [...now, ...plan(day, true)], used = new Set(), end = l.reduce((m, g) => g.z > m ? g.z : m, ''), rows = [];
+  const same = (x, g) => { const i = info(x), p = g.k[0] !== '=' && place(g.k), t = x.place && place(x.place) ? x.place : '=' + (x.title || ''), zh = p ? p.zh : g.lk && g.lk.zh; return t === g.k || (p && !x.place && (x.title === p.ja || x.title === short(p.ja))) || (!!zh && zh === i.zh); };
+  for (const g of l) {
+    const x = pool.filter(x => !used.has(x.id) && same(x, g)).sort((a, b) => !!a.off - !!b.off || Math.abs((mins(a.time) ?? 9999) - mins(g.a)) - Math.abs((mins(b.time) ?? 9999) - mins(g.a)))[0];
+    if (x) used.add(x.id); const o = x && hasTime(x) ? x.time.padStart(5, '0') : '';
+    rows.push({ t: g.a, name: x ? info(x).ja : keyName(g.k), id: x && x.id, v: g, on: true, why: !x ? '工程に足す' : x.off ? '消した予定を戻す' : o === g.a ? '予定どおり' : o ? `${o}の予定だった` : '時刻を入れる' });
+  }
+  // 記録のない予定: きょうの、最後の記録よりあとの予定だけは残す
+  const c = clock(); for (const x of now) if (!used.has(x.id)) { const ahead = day === c.date && hasTime(x) && !x.done && x.time.padStart(5, '0') > end; rows.push({ t: x.tk || '', name: info(x).ja, id: x.id, on: ahead, ahead, why: ahead ? 'これからの予定' : '記録なし' }); }
+  rows.sort((a, b) => a.t.localeCompare(b.t)); KO = { day, rows };
+  sheet(`${md(day)}の工程を直す`, `<p>この日の記録をもとにした工程です。<b>印を付けたものだけ</b>が「今日」に残ります。</p><p class="sub">外したものは「消した予定」に移り、戻せます。写真と記録は変わりません。${none ? `場所の付いていない記録${none}件は入りません。` : ''}</p><div class="ko">${rows.map((x, i) => `<label class="chk${x.v ? '' : ' nr'}"><input type="checkbox" data-ko="${i}"${x.on ? ' checked' : ''}><b>${esc(x.t)}</b><span>${esc(x.name)}<br><span class="sub">${esc(x.why)}</span></span></label>`).join('')}</div>`, '<button class="btn save" data-a="kogo">この内容で工程を直す</button>', 'koutei');
+}
+async function kogo() {
+  if (!KO) return; const { day, rows } = KO, was = {}, add = []; KO = null;
+  document.querySelectorAll('#sheet [data-ko]').forEach(e => { rows[+e.dataset.ko].on = e.checked; });
+  const all = [...plan(day), ...plan(day, true)], set = (id, o) => { const x = all.find(x => x.id === id); if (!x) return; was[id] = { ...U.edits[id], time: x.time || '', done: !!x.done, off: !!x.off }; U.edits[id] = { ...U.edits[id], ...o }; };
+  let pos = last(day);
+  for (const x of rows) {
+    if (x.id) { if (!x.on) { if (!all.find(y => y.id === x.id)?.off) set(x.id, { off: true }); } else if (x.v) set(x.id, { time: x.t, done: true, off: false }); else if (!x.ahead) set(x.id, { done: true }); continue; }
+    if (!x.on) continue;
+    const k = x.v.k, lk = x.v.lk || {}; add.push({ id: uid('i'), day, pos, time: x.t, note: '', done: true, ...(k[0] === '=' ? { title: k.slice(1), zh: lk.zh || '', addr: lk.addr || '', ...(lk.at ? { at: lk.at } : {}) } : { place: k }) }); pos += 1000;
+  }
+  U.items.push(...add); await saveU(); close(); S.tab = 'today'; S.day = day; S.ptidy = false; render();
+  toast(`${md(day)}の工程を、記録に合わせました。`, async () => { Object.assign(U.edits, was); for (const x of U.items) if (add.some(a => a.id === x.id)) x.deleted = Date.now(); await saveU(); });
+}
+
 function wfind() {
   const q = ($('#wq')?.value || '').trim().toLowerCase(), l = places().filter(p => !q || [p.ja, p.zh, p.city, p.type].join(' ').toLowerCase().includes(q)).slice(0, q ? 30 : 8);
   if ($('#wr')) $('#wr').innerHTML = l.map(p => cbtn({ v: p.id, why: [p.city + '・' + (p.type || '')] }, 'wset', false)).join('') || '<p class="sub">見つかりません。</p>';
 }
 async function wset(v) {
   const ids = S.wids || [], was = []; if (!ids.length) { S.pick = { v, date: clock().date, t: Date.now() }; await setNot(clock().date, v, false); }
+  if (ids.length && (S.wph || []).length) return wsetPh(ids, S.wph, v);
   const l = ids.map(liveRec).filter(Boolean); for (const r of [...l]) l.push(...replies(r).filter(x => !l.includes(x)));
   for (const r of l) { was.push({ ...r }); await saveRec(setKey({ ...r }, v)); }
   for (const r of was) { const k = spotKey(r); if (k && k !== v && !R.some(x => !x.deleted && !x.ph && x.date === r.date && spotKey(x) === k)) await setNot(r.date, k, true); await setNot(r.date, v, false); }
@@ -321,7 +390,8 @@ VIEW.record = () => {
   const l = list.filter(r => (S.rec !== 'photo' || r.photos.length) && (!S.rday || r.date === S.rday));
   const days = chips('rday', [['', 'すべて'], ...[...new Set([...D.days.map(d => d.date), ...list.map(r => r.date)])].sort().map(d => [d, `${+d.slice(5, 7)}/${+d.slice(8)}`])], S.rday || '');
   const top = headRow(seg + days), roll = rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '';
-  const more = `<div class="pad ed"><button class="lnk" data-a="recnew">時刻や金額をくわしく入れる</button></div>${roll}${nwp}`;
+  const kd = S.rday || [...new Set(list.map(r => r.date))].filter(d => dayOf(d)).sort().pop() || '', kb = S.rec === 'all' && dayOf(kd) && visited(kd).l.length ? `<div class="pad ed kob"><button class="btn go2" data-a="koutei" data-v="${kd}">${+kd.slice(5, 7)}/${+kd.slice(8)}の工程を記録に合わせる</button><p class="sub">「今日」の予定を、実際に行った場所と時刻に直します。</p></div>` : '';
+  const more = `<div class="pad ed"><button class="lnk" data-a="recnew">時刻や金額をくわしく入れる</button></div>${roll}${kb}${nwp}`;
   if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + roll + ([...new Set(o.map(r => r.date))].map(d => { const g = o.filter(r => r.date === d); return dayHead(d, g) + grid(ph(g)).replace('class="tls', 'class="tls all'); }).join('') || '<p class="pad">まだ写真がありません。</p>') + nwp; }
   return top + (viewer() ? nowBox() : '') + (l.some(r => r.photos.length) && !R.some(r => r.ph) ? '<p class="pad sub">写真を長押しすると、コメントを付けられます。</p>' : '') + (l.length ? story(l) : `<div class="pad"><p><b>${list.length ? 'この日の記録はまだありません。' : 'まだ記録がありません。'}</b></p><p>${viewer() ? '写真を長押しすると、コメントを付けられます。届くと、ここに時刻の順で並びます。下の欄から、ふたりにひとこと送れます。' : '下の欄に書いて「残す」を押すだけです。キーボードのマイクを押すと、話して書けます。「香水 88元」のように書くと、買い物の合計にも入ります。'}</p></div>`) + more;
 };
@@ -344,7 +414,7 @@ Object.assign(A, {
   nwgo: nwGo,
   creply: v => { S.cto = v || null; cq(); $('#ct')?.focus(); },
   qre: v => { S.to = null; S.re = v || null; qtop(); if (v) $('#qt')?.focus(); },
-  where: v => where(v ? v.split(' ') : []), wset, wname: () => { const t = val('wn'); return t ? wset('=' + t) : toast('名前を入れてください。'); },
+  where: v => where(v ? v.split(' ') : []), wph, koutei, kogo, pwhere: v => { const r = holder(v); if (!r || !canEdit(r)) return; pvclose(); where([r.id], [v]); }, wset, wname: () => { const t = val('wn'); return t ? wset('=' + t) : toast('名前を入れてください。'); },
   lopen: () => lopen(), lset, lgo: async () => { if (!val('ln')) return toast('名前を入れてください。'); await lset(); S.rday = ''; await A.arrive(); $('#main').scrollTop = 1e9; }, lshow, ladd,
   lpaste: async () => { try { const t = await navigator.clipboard.readText(); if (!t.trim()) return toast('コピーしたものがありません。'); if (!$('#lt')) return; $('#lt').value = t; for (const i of ['ln', 'la']) $('#' + i).value = ''; lread(); } catch (e) { $('#lt')?.focus(); toast('下の欄を長押しして貼ってください。'); } },
   fp: v => { $('#fpid').value = v[0] === '=' ? '' : v; $('#fplace').value = v[0] === '=' ? v.slice(1) : ''; readForm(); document.querySelectorAll('#sheet .cand').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
