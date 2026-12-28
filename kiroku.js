@@ -23,10 +23,12 @@ const links = () => { const o = { ...LK }; for (const r of R) if (!r.deleted && 
 const fresh = () => S.me && Date.now() - S.me.t < 6e5;
 const notHere = date => { const l = (U.days[date] || {}).no; return Array.isArray(l) ? l : []; };
 async function setNot(date, v, on) { const l = notHere(date); if (!v || !dayOf(date) || l.includes(v) === on) return; U.days[date] = { ...U.days[date], no: on ? [...l, v] : l.filter(x => x !== v) }; await saveU(); }
+// 住所から見積もった位置だけでは、訪問地を自動で決めない
+const guessed = id => { const p = place(id); return !!(p && posOf(p)?.est); };
 function cands(date, hm, near, skip) {
   const o = new Map(), now = mins(hm) ?? 720;
   const add = (v, why, s) => { if (!v || !keyName(v)) return; const e = o.get(v); if (!e) o.set(v, { v, why: [why], s }); else { if (e.why.length < 2 && !e.why.includes(why)) e.why.push(why); e.s = Math.min(e.s, s); } };
-  for (const [id, m] of near || []) add(id, `約${Math.max(10, Math.round(m / 10) * 10)}m`, m <= 400 ? 1 + m / 1000 : 5 + m / 1e4);
+  for (const [id, m] of near || []) add(id, `約${Math.max(10, Math.round(m / 10) * 10)}m`, m <= 400 && !guessed(id) ? 1 + m / 1000 : 5 + m / 1e4);
   const before = line(R.filter(r => !r.deleted && !r.ph && !r.to && r.date === date && !(skip || []).includes(r.id) && !r.id.startsWith('w_') && spotKey(r) && (mins(hmOf(r)) ?? 0) <= now)), l = before[before.length - 1];
   if (l) add(spotKey(l), 'さきほど', now - mins(hmOf(l)) <= 90 ? 2 : 6);
   const it = plan(date).filter(x => mins(x.time) !== null).map(x => [mins(x.time), x.place && place(x.place) ? x.place : '=' + (x.title || ''), x.time.padStart(5, '0')]).filter(x => x[1] !== '=').sort((a, b) => a[0] - b[0]);
@@ -184,7 +186,7 @@ async function lset() {
 }
 function lshow(name) {
   const k = links()[name]; if (!k) return; const url = MAPURL.exec(k.url || '')?.[0], x = { zh: k.zh || name, addr: k.addr || '' };
-  sheet(name, `${x.zh !== name ? `<p lang="zh-Hans" style="font-size:22px;font-weight:600">${esc(x.zh)}</p>` : ''}${x.addr ? `<p lang="zh-Hans">${esc(x.addr)}</p>` : ''}${url ? `<div class="stack"><a class="btn go" href="${esc(url)}">もとの地図のリンクを開く</a></div>` : ''}${viewer() ? '' : `<div class="stack"><button class="btn" data-a="ladd" data-v="${esc(name)}">行き先にも入れる</button></div>`}${goBtns(x)}`);
+  sheet(name, `${x.zh !== name ? `<p lang="zh-Hans" style="font-size:22px;font-weight:600">${esc(x.zh)}</p>` : ''}${x.addr ? `<p lang="zh-Hans">${esc(x.addr)}${cpy(x.addr)}</p>` : ''}${url ? `<div class="stack"><a class="btn go" href="${esc(url)}">もとの地図のリンクを開く</a></div>` : ''}${viewer() ? '' : `<div class="stack"><button class="btn" data-a="ladd" data-v="${esc(name)}">行き先にも入れる</button></div>`}${goBtns(x)}`);
 }
 async function ladd(name) {
   const k = links()[name]; if (!k) return; const id = await addLink(name, k);
@@ -300,7 +302,7 @@ function story(l) {
     const key = x => spotKey(spot(x) ? { pid: spot(x).id } : x), home = x => x.id.startsWith('w_') && !key(x), k = key(r), p = spot(r); let j = i + 1; while (j < l.length && l[j].date === day && (home(l[j]) || (key(l[j]) === k && !home(r)))) j++;
     const g = l.slice(i, j), us = g.filter(x => !home(x)), a = hmOf(g[0]), z = hmOf((us.length ? us : g).slice(-1)[0]), first = p && !seen.has(day + k), x = first && pic(p); if (p) seen.add(day + k);
     const time = a === z ? a : `${a}〜${z}`, own = us.filter(canEdit).map(x => x.id).join(' ');
-    const chg = own && !viewer() ? `<button class="wch" data-a="where" data-v="${own}">場所を変える</button>` : ''; out += `<section class="st">${x ? `<div class="sth"><button class="stp" data-a="place" data-v="${p.id}"><img src="${x.src}" alt="${esc(short(p.ja))}の写真"><span><small>${esc(time)}</small>${esc(short(p.ja))}</span></button>${chg}</div>${credit(x)}` : `<div class="sth">${chg}<h3><small>${esc(time)}</small>${p ? `<button data-a="place" data-v="${p.id}">${esc(short(p.ja))}</button>` : key(r)[0] === '=' && lkAt(g) ? `<button data-a="lshow" data-v="${esc(r.place)}">${esc(r.place)}</button>` : esc(r.place || (home(r) ? '日本から' : '移動中など'))}</h3></div>`}${first && (p.about || p.rec) ? `<p class="abt">${esc(p.about || p.rec.text)}</p>` : ''}${!p && lkAt(g)?.addr ? `<p class="abt" lang="zh-Hans">${esc(lkAt(g).addr)}</p>` : ''}${flow(g)}<div class="stf"><button data-a="qre" data-v="${g[g.length - 1].id}">ここにひとこと</button>${own && !viewer() ? `<button data-a="where" data-v="${own}">${k ? '場所を直す' : '場所を選ぶ'}</button>` : ''}</div></section>`; i = j;
+    const chg = own && !viewer() ? `<button class="wch" data-a="where" data-v="${own}">場所を変える</button>` : ''; out += `<section class="st">${x ? `<div class="sth"><button class="stp" data-a="place" data-v="${p.id}"><img src="${x.src}" alt="${esc(short(p.ja))}の写真"><span><small>${esc(time)}</small>${esc(short(p.ja))}</span></button>${chg}</div>${credit(x)}` : `<div class="sth">${chg}<h3><small>${esc(time)}</small>${p ? `<button data-a="place" data-v="${p.id}">${esc(short(p.ja))}</button>` : key(r)[0] === '=' && lkAt(g) ? `<button data-a="lshow" data-v="${esc(r.place)}">${esc(r.place)}</button>` : esc(r.place || (home(r) ? '日本から' : '移動中など'))}</h3></div>`}${first && (p.about || p.rec) ? `<p class="abt">${esc(p.about || p.rec.text)}</p>` : ''}${!p && lkAt(g)?.addr ? `<p class="abt" lang="zh-Hans">${esc(lkAt(g).addr)}${cpy(lkAt(g).addr)}</p>` : ''}${flow(g)}<div class="stf"><button data-a="qre" data-v="${g[g.length - 1].id}">ここにひとこと</button>${own && !viewer() ? `<button data-a="where" data-v="${own}">${k ? '場所を直す' : '場所を選ぶ'}</button>` : ''}</div></section>`; i = j;
   }
   return out;
 }
