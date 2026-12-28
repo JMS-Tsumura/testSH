@@ -235,7 +235,7 @@ function flow(l) {
 }
 function dayHead(day, l) {
   const d = dayOf(day), n = l.reduce((a, r) => a + r.photos.length, 0), m = l.reduce((a, r) => a + (+r.amount || 0), 0), s = new Set(l.map(spotKey).filter(Boolean)).size;
-  return `<header class="sday"${d ? ` style="--c:${d.color};--ci:${d.ink}"` : ''}>${d ? win(d) : ''}<div><b>${md(day)}</b><span>${[d && d.city, s && `${s}か所`, n && `写真${n}枚`, m && `${cny(m)}（約${yen(m)}）`].filter(Boolean).map(esc).join('　')}</span></div></header>`;
+  return `<header class="sday"${d ? ` style="--c:${d.color};--ci:${d.ink}"` : ''}>${d ? win(d) : ''}<b>${md(day)}</b><p>${[n && `写真${n}枚`, m && `${cny(m)}（約${yen(m)}）`, s && `${s}か所`, d && d.city].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</p></header>`;
 }
 function story(l) {
   l = line(l); let out = '', day = '', i = 0; const seen = new Set(); pvl = [];
@@ -257,14 +257,14 @@ function nowBox() {
   return `<section class="nowb">${l ? `<small>最後の記録　${ago}</small><b>${esc(spotName(l) || '移動中など')}</b><span>${md(l.date)} ${esc(hmOf(l))}　${esc(nick(l.who))}</span>` : ''}${next ? `<p>次の予定　<b>${esc(next.time)}　${esc(info(next).ja)}</b></p>` : ''}${onTrip() ? '<small>時刻は中国の時刻です。日本はこれより1時間進んでいます。</small>' : ''}</section>`;
 }
 VIEW.record = () => {
-  const list = recMain(), top = `<div class="seg s3">${[['all', '旅の流れ'], ['photo', '写真'], ['money', 'お金']].map(([v, t]) => `<button data-a="rec" data-v="${v}" aria-pressed="${v === S.rec}">${t}</button>`).join('')}</div>`;
-  if (S.rec === 'money') return top + money(list);
+  const list = recMain(), seg = `<div class="seg s3">${[['all', '流れ'], ['photo', '写真'], ['money', 'お金']].map(([v, t]) => `<button data-a="rec" data-v="${v}" aria-pressed="${v === S.rec}">${t}</button>`).join('')}</div>`;
+  if (S.rec === 'money') return headRow(seg) + money(list);
   const l = list.filter(r => (S.rec !== 'photo' || r.photos.length) && (!S.rday || r.date === S.rday));
-  const days = chips('rday', [['', 'すべての日'], ...[...new Set([...D.days.map(d => d.date), ...list.map(r => r.date)])].sort().map(d => [d, `${+d.slice(5, 7)}/${+d.slice(8)}`])], S.rday || '');
-  const roll = rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '';
-  const more = `<div class="pad ed"><button class="lnk" data-a="recnew">時刻や金額をくわしく入れる</button></div>`;
-  if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + days + roll + ([...new Set(o.map(r => r.date))].map(d => { const g = o.filter(r => r.date === d); return dayHead(d, g) + grid(ph(g)).replace('class="tls', 'class="tls all'); }).join('') || '<p class="pad">まだ写真がありません。</p>'); }
-  return top + (viewer() ? nowBox() : '') + days + roll + (l.some(r => r.photos.length) && !R.some(r => r.ph) ? '<p class="pad sub">写真を長押しすると、コメントを付けられます。</p>' : '') + (l.length ? story(l) : `<div class="pad"><p><b>${list.length ? 'この日の記録はまだありません。' : 'まだ記録がありません。'}</b></p><p>${viewer() ? '写真を長押しすると、コメントを付けられます。届くと、ここに時刻の順で並びます。下の欄から、ふたりにひとこと送れます。' : '下の欄に書いて「残す」を押すだけです。キーボードのマイクを押すと、話して書けます。「香水 88元」のように書くと、買い物の合計にも入ります。'}</p></div>`) + more;
+  const days = chips('rday', [['', 'すべて'], ...[...new Set([...D.days.map(d => d.date), ...list.map(r => r.date)])].sort().map(d => [d, `${+d.slice(5, 7)}/${+d.slice(8)}`])], S.rday || '');
+  const top = headRow(seg + days), roll = rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '';
+  const more = `<div class="pad ed"><button class="lnk" data-a="recnew">時刻や金額をくわしく入れる</button></div>${roll}`;
+  if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + roll + ([...new Set(o.map(r => r.date))].map(d => { const g = o.filter(r => r.date === d); return dayHead(d, g) + grid(ph(g)).replace('class="tls', 'class="tls all'); }).join('') || '<p class="pad">まだ写真がありません。</p>'); }
+  return top + (viewer() ? nowBox() : '') + (l.some(r => r.photos.length) && !R.some(r => r.ph) ? '<p class="pad sub">写真を長押しすると、コメントを付けられます。</p>' : '') + (l.length ? story(l) : `<div class="pad"><p><b>${list.length ? 'この日の記録はまだありません。' : 'まだ記録がありません。'}</b></p><p>${viewer() ? '写真を長押しすると、コメントを付けられます。届くと、ここに時刻の順で並びます。下の欄から、ふたりにひとこと送れます。' : '下の欄に書いて「残す」を押すだけです。キーボードのマイクを押すと、話して書けます。「香水 88元」のように書くと、買い物の合計にも入ります。'}</p></div>`) + more;
 };
 function money(list) {
   const m = list.filter(r => +r.amount), sum = l => l.reduce((a, r) => a + +r.amount, 0), t = sum(m);

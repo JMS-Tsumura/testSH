@@ -107,13 +107,15 @@ const ICON = {
 };
 const TABS = [['today', '今日'], ['places', '行き先'], ['words', 'ことば'], ['record', '記録'], ['ready', '準備']];
 const chips = (act, list, cur) => `<div class="chips">${list.map(([v, l]) => `<button class="chip" data-a="${act}" data-v="${esc(v)}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
+// 画面の上に固定する1段
+const headRow = h => `<div class="hrow">${h}</div>`;
 const dayOf = s => D.days.find(d => d.date === s);
 
 // 横に並ぶボタンは、押して描き直しても横の位置を保つ。はじめて出すときは、選んでいるものが見える所まで寄せる
-const SX = {};
+const SX = {}, SV = {};
 const rowKey = e => e.querySelector('[data-a]')?.dataset.a;
 const keepX = root => root.querySelectorAll('.chips').forEach(e => { SX[rowKey(e)] = e.scrollLeft; });
-const backX = root => root.querySelectorAll('.chips').forEach(e => { const k = rowKey(e), on = e.querySelector('[aria-pressed=true]'); if (k in SX) e.scrollLeft = SX[k]; else if (on && on.offsetLeft + on.offsetWidth > e.clientWidth) e.scrollLeft = on.offsetLeft - 60; });
+const backX = root => root.querySelectorAll('.chips').forEach(e => { const k = rowKey(e), on = e.querySelector('[aria-pressed=true]'); if (k in SX) e.scrollLeft = SX[k]; const v = on?.dataset.v, moved = !(k in SX) || SV[k] !== v; SV[k] = v; if (on && moved && (on.offsetLeft < e.scrollLeft || on.offsetLeft + on.offsetWidth > e.scrollLeft + e.clientWidth)) e.scrollLeft = on.offsetLeft - 60; });
 function render(keep) {
   const m = $('#main'), y = m.scrollTop, low = keep && S.tab === 'record' && m.scrollHeight - m.clientHeight - y < 60 && y > 0;
   const d = dayOf(S.day) || D.days[0], st = document.documentElement.style;
@@ -143,16 +145,16 @@ ${d.rain ? `<div class="pad"><h2>雨の日、疲れた日は</h2><p>${esc(d.rain
   },
   places() {
     const l = shown(), uniq = k => [...new Set(places().map(p => p[k]).filter(Boolean))].map(v => [v, v]);
-    const top = `<div class="seg">${[['list', '一覧'], ['map', '地図']].map(([v, t]) => `<button data-a="view" data-v="${v}" aria-pressed="${v === S.view}">${t}</button>`).join('')}</div>`;
-    const cities = chips('city', [['', 'すべての街'], ...uniq('city')], S.city), types = chips('type', [['', 'すべての種類'], ...uniq('type')], S.type);
+    const seg = `<div class="seg">${[['list', '一覧'], ['map', '地図']].map(([v, t]) => `<button data-a="view" data-v="${v}" aria-pressed="${v === S.view}">${t}</button>`).join('')}</div>`;
+    const cities = chips('city', [['', 'すべての街'], ...uniq('city')], S.city), top = headRow(seg + cities), types = chips('type', [['', 'すべての種類'], ...uniq('type')], S.type);
     const rest = `${chips('pday', [['', 'いつでも'], ...D.days.map(d => [d.date, +d.date.slice(8) + '日'])], S.pday)}${chips('show', [['', 'すべて'], ...Object.entries(SHOW)], S.show)}`;
-    if (S.view === 'map') return `<div class="mapv">${top}${cities}${types}${S.pday || S.show ? `<div class="fl">絞り込み中: ${[S.pday && md(S.pday), S.show && SHOW[S.show]].filter(Boolean).join('、')}<button data-a="unfilter">やめる</button></div>` : ''}<div class="mapbox"><canvas id="map" role="img" aria-label="行き先の地図"></canvas><div class="mapb"><button data-a="mzoom" data-v="1.6" aria-label="大きくする">＋</button><button data-a="mzoom" data-v="0.625" aria-label="小さくする">－</button><button data-a="mall">全部</button>${S.me ? '<button data-a="mnear">近く</button>' : ''}</div><div id="mapcard"></div><small class="osm">© OpenStreetMap contributors</small></div></div>`;
-    return `${top}${cities}${types}${rest}${S.me ? `<div class="near">${legend()}<p class="sub">${!far() ? '現在地から近い順。まっすぐの距離なので、歩く道のりはもっと長くなります。' : 'いまは旅先から離れているので、色は付きません。'}</p></div>` : '<p class="pad sub near0">下の「現在地と比べる」を押すと、近い順に並び、色で近さが分かります。</p>'}
+    if (S.view === 'map') return `<div class="mapv">${top}${types}${S.pday || S.show ? `<div class="fl">絞り込み中: ${[S.pday && md(S.pday), S.show && SHOW[S.show]].filter(Boolean).join('、')}<button data-a="unfilter">やめる</button></div>` : ''}<div class="mapbox"><canvas id="map" role="img" aria-label="行き先の地図"></canvas><div class="mapb"><button data-a="mzoom" data-v="1.6" aria-label="大きくする">＋</button><button data-a="mzoom" data-v="0.625" aria-label="小さくする">－</button><button data-a="mall">全部</button>${S.me ? '<button data-a="mnear">近く</button>' : ''}</div><div id="mapcard"></div><small class="osm">© OpenStreetMap contributors</small></div></div>`;
+    return `${top}${types}${rest}${S.me ? `<div class="near">${legend()}<p class="sub">${!far() ? '現在地から近い順。まっすぐの距離なので、歩く道のりはもっと長くなります。' : 'いまは旅先から離れているので、色は付きません。'}</p></div>` : '<p class="pad sub near0">下の「現在地と比べる」を押すと、近い順に並び、色で近さが分かります。</p>'}
 <div class="pad row ed" style="flex-wrap:wrap;padding-top:0"><button class="btn small" data-a="tidy" aria-pressed="${!!S.tidy}">${S.tidy ? '整理を終わる' : 'いらない行き先を消す'}</button>${gonePlaces().length ? `<button class="btn small" data-a="placegone">消した行き先（${gonePlaces().length}）</button>` : ''}</div>${l.map(p => { const m = distTo(p), t = tier(m); return (S.tidy && !p.mark ? `<div class="tidy"><button data-a="placedel" data-v="${p.id}" aria-label="${esc(p.ja)}を消す">消す</button>` : '<div>') + `<button class="place${t ? ' t' + t : ''}" data-a="place" data-v="${p.id}"><span class="row"><h3>${esc(p.ja)}</h3><span class="tag">${esc(p.city || '')} ${esc(p.type || '')}</span></span>${m === null ? (S.me ? '<span class="dist">位置が分からない場所</span>' : '') : `<span class="dist">${dtext(m)}${posOf(p).rough ? '（おおよそ）' : ''}</span>`}<span lang="zh-Hans">${esc(p.zh)}</span><br><span class="sub">${esc(p.hours || p.note || '')}</span>${p.near ? `<br><b>${esc(p.near)}</b>` : ''}${p.rec ? '<br><span class="recby">在住の日本人のおすすめ</span>' : ''}${U.pnotes[p.id] ? `<br><span class="mine">${esc(U.pnotes[p.id])}</span>` : ''}</button></div>`; }).join('') || '<p class="pad">この条件の行き先はありません。上のボタンで条件を戻してください。</p>'}`;
   },
   words() {
     const l = D.phrases.filter(p => p.cat === S.wcat), w = l.find(p => p.id === S.word) || l[0];
-    return `${chips('wcat', [...new Set(D.phrases.map(p => p.cat))].map(c => [c, c]), S.wcat)}<section class="word"><b>${esc(w.ja)}</b><div class="z" lang="zh-Hans">${esc(w.zh)}</div><div>${esc(w.py)}</div><div class="two">${voice() ? `<button class="btn snd" data-a="say" data-v="${w.id}">音を出す</button>` : ''}<button class="btn" data-a="big" data-v="${w.id}">画面いっぱいに</button></div></section>${l.filter(p => p !== w).map(p => `<button class="wl" data-a="word" data-v="${p.id}"><span class="z" lang="zh-Hans">${esc(p.zh)}</span><span class="sub">${esc(p.ja)}</span></button>`).join('')}`;
+    return `${headRow(chips('wcat', [...new Set(D.phrases.map(p => p.cat))].map(c => [c, c]), S.wcat))}<section class="word"><b>${esc(w.ja)}</b><div class="z" lang="zh-Hans">${esc(w.zh)}</div><div>${esc(w.py)}</div><div class="two">${voice() ? `<button class="btn snd" data-a="say" data-v="${w.id}">音を出す</button>` : ''}<button class="btn" data-a="big" data-v="${w.id}">画面いっぱいに</button></div></section>${l.filter(p => p !== w).map(p => `<button class="wl" data-a="word" data-v="${p.id}"><span class="z" lang="zh-Hans">${esc(p.zh)}</span><span class="sub">${esc(p.ja)}</span></button>`).join('')}`;
   },
   ready() {
     const bk = b => { const n = U.notes[b.id] || {}; return `<div class="card"><h3>${esc(b.title)}</h3>${(b.lines || []).map(t => `<p>${esc(t)}</p>`).join('')}${b.zh || b.addr ? `<p lang="zh-Hans">${esc(b.zh || '')}<br>${esc(b.addr || '')}</p>` : ''}${n.no ? `<p><span class="sub">予約番号</span> <b>${esc(n.no)}</b></p>` : ''}${n.memo ? `<p>${esc(n.memo)}</p>` : ''}<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn small" data-a="bkedit" data-v="${b.id}">${n.no ? '書き直す' : '予約番号を入れる'}</button>${b.addr ? `<button class="btn small" data-a="bkaddr" data-v="${b.id}">住所を見せる</button>` : ''}</div></div>`; };
