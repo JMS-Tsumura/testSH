@@ -49,14 +49,15 @@ const bookings = () => byId(D.bookings, U.bookings);
 const recs = () => live(R).sort((a, b) => (b.date + b.at).localeCompare(a.date + a.at));
 // 先に渡した予定ファイルの「番地 未確認」は、住所が分かったので出さない
 const fixAura = x => x.place === 'aura' && x.tag === '番地 未確認' ? { ...x, tag: '', note: x.note === '番地を確かめてから行く。同じ富民路に气剧もある' ? '富民路271-2号。同じ271号に气剧もある' : x.note } : x;
-function plan(day) {
+function plan(day, gone) {
   let l = byId(D.plan, U.items).map((x, i) => ({ pos: (i + 1) * 1000, ...x, ...U.edits[x.id] })).map(fixAura)
-    .filter(x => !x.off && (!day || x.day === day)).sort((a, b) => a.pos - b.pos);
+    .filter(x => (gone || !x.off) && (!day || x.day === day)).sort((a, b) => a.pos - b.pos);
   // 組み直した工程(kt は作った時刻)がある日は、それより前にカードから足した予定と、前の工程の残りを出さない。同期の順番やアプリの版に左右されない
-  const kt = {}; l.forEach(x => { if (+x.kt) kt[x.day] = Math.max(kt[x.day] || 0, +x.kt); });
+  const kt = {}; l.forEach(x => { if (+x.kt && !x.off) kt[x.day] = Math.max(kt[x.day] || 0, +x.kt); });
   l = l.filter(x => { const t = kt[x.day]; if (!t || +x.kt === t) return true; if (/^s\d\w$/.test(x.id)) return false; return !(x.place && madeAt(x.id) < t); });
   // 時刻の順。時刻のない予定は、それより前に置いた予定のあとに残す
   const at = {}; l.forEach(x => { const m = at[x.day] || ''; x.tk = hasTime(x) ? x.time.padStart(5, '0') : m; if (x.tk > m) at[x.day] = x.tk; });
+  if (gone) l = l.filter(x => x.off);
   return l.sort((a, b) => a.day.localeCompare(b.day) || a.tk.localeCompare(b.tk));
 }
 const madeAt = id => parseInt(String(id).slice(1, 9), 36) || 0;
@@ -140,7 +141,8 @@ const VIEW = {
     const ni = next && info(next);
     return `<div class="hero">${win(d, 'big')}<div class="c">${esc(d.city)}${isToday ? '　今日' : left > 0 && d === D.days[0] ? `　あと${left}日` : ''}</div><h1>${md(d.date)}</h1><div class="days">${D.days.map(x => `<button data-a="day" data-v="${x.date}" aria-label="${md(x.date)}"${x === d ? ' aria-current="date"' : ''}>${win(x)}<span>${+x.date.slice(8)}日</span></button>`).join('')}</div></div>${wxLine(d)}
 ${next ? `<section class="next"><div class="row"><span class="tag now">つぎ</span><b>${when}</b></div><div class="t">${next.time ? `<b>${esc(next.time)}</b>` : ''}<h2>${esc(ni.ja)}</h2></div>${next.note ? `<p class="sub">${esc(next.note)}</p>` : ''}${ni.addr || ni.zh ? `<div class="two"><button class="btn go" data-a="go" data-v="${next.id}">ここへ行く</button><button class="btn" data-a="addr" data-v="${next.id}">住所を見せる</button></div>` : ''}</section>` : `<section class="next"><h2>${l.length ? 'この日の予定はすべて済みました' : 'この日の予定はまだありません'}</h2><p>${l.length ? 'おつかれさまでした。' : '下の「＋」か、「行き先」のカードから足せます。'}</p></section>`}
-${l.length ? `<div class="pad row" style="justify-content:space-between"><h2>この日の順番</h2>${l.some(itemAt) ? '<button class="btn small go2" data-a="dmap">この日の地図</button>' : ''}</div><ol>${l.map((x, i) => `<li>${legLine(l, i)}<button class="item${x.done ? ' done' : ''}" data-a="item" data-v="${x.id}"><span class="n">${x.done ? '✓' : i + 1}</span><span>${esc(x.time || '')}</span><strong>${esc(info(x).ja)}</strong>${x.done ? '<span class="sub">済み</span>' : x === next ? '<span class="tag now">つぎ</span>' : x.tag ? `<span class="tag un">${esc(x.tag)}</span>` : '<span></span>'}</button></li>`).join('')}</ol>` : ''}
+${l.length ? `<div class="pad row" style="justify-content:space-between"><h2>この日の順番</h2><span class="row" style="gap:8px"><button class="btn small ed" data-a="ptidy" aria-pressed="${!!S.ptidy}">${S.ptidy ? '終わる' : '整理'}</button>${l.some(itemAt) ? '<button class="btn small go2" data-a="dmap">地図</button>' : ''}</span></div>${S.ptidy ? '<p class="pad sub ed" style="padding-top:0">行かなかった予定を消せます。写真と記録は消えません。</p>' : ''}<ol>${l.map((x, i) => `<li>${legLine(l, i)}<div class="${S.ptidy ? 'tidy' : ''}">${S.ptidy && !viewer() ? `<button data-a="itemdel" data-v="${x.id}" aria-label="${esc(info(x).ja)}を予定から消す">消す</button>` : ''}<button class="item${x.done ? ' done' : ''}" data-a="item" data-v="${x.id}"><span class="n">${x.done ? '✓' : i + 1}</span><span>${esc(x.time || '')}</span><strong>${esc(info(x).ja)}</strong>${x.done ? '<span class="sub">済み</span>' : x === next ? '<span class="tag now">つぎ</span>' : x.tag ? `<span class="tag un">${esc(x.tag)}</span>` : '<span></span>'}</button></div></li>`).join('')}</ol>` : ''}
+${plan(d.date, true).length ? `<div class="pad ed"><button class="lnk" data-a="itemgone">消した予定（${plan(d.date, true).length}）</button></div>` : ''}
 ${d.rain ? `<div class="pad"><h2>雨の日、疲れた日は</h2><p>${esc(d.rain)}</p><button class="btn small" data-a="rainy" style="margin-top:10px">屋内の行き先を見る</button></div>` : ''}`;
   },
   places() {
@@ -458,7 +460,7 @@ function openItem(id) {
   const x = plan().find(i => i.id === id); if (!x) return close();
   const n = info(x);
   sheet(n.ja, `<p>${md(x.day)}　${esc(x.time || '時刻なし')}</p>${x.note ? `<p>${esc(x.note)}</p>` : ''}${n.zh || n.addr ? `<p lang="zh-Hans" style="font-size:19px;margin-top:8px">${esc(n.zh)}<br>${esc(n.addr)}</p><div class="stack"><button class="btn" data-a="addr" data-v="${id}">住所を見せる</button></div>${goBtns(n)}` : ''}${n.p ? `<div class="stack"><button class="btn" data-a="place" data-v="${n.p.id}">行き先のカードを見る</button></div>` : ''}
-<div class="sec" style="padding-inline:0"><h2>予定を変える</h2></div>${hasTime(x) ? '<p class="sub">時刻の順に並びます。順番を変えるときは、時刻を変えてください。</p>' : `<div class="two"><button class="btn" data-a="up" data-v="${id}">上へ</button><button class="btn" data-a="down" data-v="${id}">下へ</button></div>`}${pick('iday', '日', dayOpts(), x.day)}${field('itime', '時刻', /^\d\d?:\d\d$/.test(x.time || '') ? x.time.padStart(5, '0') : '', 'type="time"')}<div class="stack"><button class="btn" data-a="itemsave" data-v="${id}">日と時刻を変える</button><button class="btn" data-a="itemdel" data-v="${id}">予定から外す</button></div>`,
+<div class="sec" style="padding-inline:0"><h2>予定を変える</h2></div><div class="stack ed" style="margin:0 0 14px"><button class="btn" data-a="itemdel" data-v="${id}">行かなかった（予定から消す）</button><p class="sub">写真と記録は消えません。</p></div>${hasTime(x) ? '<p class="sub">時刻の順に並びます。順番を変えるときは、時刻を変えてください。</p>' : `<div class="two"><button class="btn" data-a="up" data-v="${id}">上へ</button><button class="btn" data-a="down" data-v="${id}">下へ</button></div>`}${pick('iday', '日', dayOpts(), x.day)}${field('itime', '時刻', /^\d\d?:\d\d$/.test(x.time || '') ? x.time.padStart(5, '0') : '', 'type="time"')}<div class="stack"><button class="btn" data-a="itemsave" data-v="${id}">日と時刻を変える</button></div>`,
     `<button class="btn save" data-a="done" data-v="${id}">${x.done ? '済みを取り消す' : '済みにする'}</button>`);
 }
 function openPlace(id) {
@@ -559,7 +561,7 @@ async function receive(file) {
     U.bookings = merge(U.bookings, good(j.bookings, ['title', 'zh', 'addr']).filter(b => !b.lines || Array.isArray(b.lines)));
     if (j.edits && typeof j.edits === 'object') for (const k in j.edits) if (/^[\w-]{1,60}$/.test(k)) U.edits[k] = { ...U.edits[k], ...j.edits[k] };
     if (j.notes && typeof j.notes === 'object') for (const k in j.notes) if (/^[\w-]{1,60}$/.test(k) && !U.notes[k]) U.notes[k] = j.notes[k];
-    if (j.days && typeof j.days === 'object') for (const k in j.days) if (dayOf(k) && isStr(j.days[k] || {}, ['city', 'rain'])) U.days[k] = { city: j.days[k].city, rain: j.days[k].rain };
+    if (j.days && typeof j.days === 'object') for (const k in j.days) if (dayOf(k) && isStr(j.days[k] || {}, ['city', 'rain'])) U.days[k] = { city: j.days[k].city, rain: j.days[k].rain, ...((U.days[k] || {}).no ? { no: U.days[k].no } : {}) };
     if (j.pnotes && typeof j.pnotes === 'object') for (const k in j.pnotes) if (/^[\w-]{1,60}$/.test(k) && typeof j.pnotes[k] === 'string' && !U.pnotes[k]) U.pnotes[k] = j.pnotes[k];
     if (j.ats && typeof j.ats === 'object') for (const k in j.ats) { const a = j.ats[k]; if (/^[\w-]{1,60}$/.test(k) && okAt(a) && !U.ats[k]) U.ats[k] = a; }
     setDays(); await saveU(); S.tab = 'today'; render(); return toast('予定と予約を受け取りました。');
@@ -610,7 +612,10 @@ const A = {
   dmap, up: v => move(v, -1), down: v => move(v, 1),
   done: async v => { const x = plan().find(i => i.id === v); await edit(v, { done: !x.done }); close(); render(true); },
   itemsave: async v => { const x = plan().find(i => i.id === v), day = val('iday'); await edit(v, { day, time: val('itime') || x.time || '', ...(day !== x.day ? { pos: last(day) } : {}) }); close(); render(true); toast(`${md(day)}に入れました。`); },
-  itemdel: async v => { await edit(v, { off: true }); close(); render(true); toast('予定から外しました。', () => edit(v, { off: false })); },
+  itemdel: async v => { await edit(v, { off: true }); close(); render(true); toast('予定から消しました。写真と記録は残っています。', () => edit(v, { off: false })); },
+  ptidy: () => { S.ptidy = !S.ptidy; render(true); },
+  itemgone: () => sheet('消した予定', plan(S.day || D.days[0].date, true).map(x => `<div class="card row" style="margin-inline:0"><span><b>${esc(x.time || '')}　${esc(info(x).ja)}</b></span><button class="btn small" data-a="itemback" data-v="${x.id}">戻す</button></div>`).join('') || '<p>ありません。</p>', '', 'itemgone'),
+  itemback: async v => { await edit(v, { off: false }); close(); render(true); toast('予定に戻しました。'); },
   itemnew: () => sheet('予定を足す', `${field('ntitle', '名前')}${field('ntime', '時刻', '', 'type="time"')}${field('nzh', '中国語の名前（分かれば）', '', 'lang="zh-Hans"')}${field('naddr', '中国語の住所（分かれば）', '', 'lang="zh-Hans"')}${area('nnote', 'メモ')}`, '<button class="btn save" data-a="itemadd">この日に足す</button>'),
   itemadd: async () => { if (!val('ntitle')) return toast('名前を入れてください。'); U.items.push({ id: uid('i'), day: S.day, pos: last(S.day), title: val('ntitle'), time: val('ntime'), zh: val('nzh'), addr: val('naddr'), note: val('nnote') }); await saveU(); close(); render(true); },
   padd: async v => { const day = val('pday'); U.items.push({ id: uid('i'), day, pos: last(day), place: v }); await saveU(); close(); render(true); toast(`${md(day)}の予定に足しました。`); },
@@ -663,7 +668,7 @@ const A = {
   share, update: () => { S.updating = true; S.reg.waiting?.postMessage('update'); }
 };
 // 見るだけの人には、書く操作を出さない。本当の守りは Supabase の側にある
-const WRITE = ['recnew', 'kind', 'arrive', 'where', 'wset', 'wname', 'lopen', 'lpaste', 'lset', 'lgo', 'ladd', 'qpid', 'roll', 'rolled', 'up', 'down', 'done', 'itemsave', 'itemdel', 'itemnew', 'itemadd', 'padd', 'placenew', 'zasshi', 'google', 'tsave', 'placeedit', 'placeadd', 'placedel', 'placeback', 'placegone', 'tidy', 'pmemo', 'pmemosave', 'here', 'bkedit', 'bksave', 'bknew', 'bkadd', 'bkdel', 'exp2'];
+const WRITE = ['recnew', 'kind', 'arrive', 'where', 'wset', 'wname', 'lopen', 'lpaste', 'lset', 'lgo', 'ladd', 'qpid', 'roll', 'rolled', 'up', 'down', 'done', 'itemsave', 'itemdel', 'itemback', 'itemgone', 'ptidy', 'itemnew', 'itemadd', 'padd', 'placenew', 'zasshi', 'google', 'tsave', 'placeedit', 'placeadd', 'placedel', 'placeback', 'placegone', 'tidy', 'pmemo', 'pmemosave', 'here', 'bkedit', 'bksave', 'bknew', 'bkadd', 'bkdel', 'exp2'];
 document.head.insertAdjacentHTML('beforeend', `<style>${WRITE.map(a => `.viewer [data-a="${a}"]`).join()},.viewer .ed,.viewer label:has(#imp),.viewer #sheet .f:not(:has(#lwho,#lpass,#rjpy,#eday,#fmemo,#fdate,#fhm)){display:none!important}</style>`);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && viewer() && WRITE.includes(b.dataset.a)) return; if (b) Promise.resolve(A[b.dataset.a](b.dataset.v, b)).catch(fail); });
 document.addEventListener('input', e => { if (e.target.id === 'cc') { const n = num(e.target.value); $('#cj').value = n === '' ? '' : Math.round(n * rate()); } if (e.target.id === 'cj') { const n = num(e.target.value); $('#cc').value = n === '' ? '' : Math.round(n / rate() * 100) / 100; } if (e.target.id === 'famount') { const n = num(e.target.value); $('#fyen').textContent = n ? '約' + yen(n) : ''; } if (sheetName === 'form' && e.target.id !== 'fphoto') readForm(); });

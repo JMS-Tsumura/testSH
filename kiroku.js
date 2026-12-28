@@ -11,7 +11,9 @@ function clock(d = new Date()) {
 const mins = hm => /^\d\d?:\d\d/.test(hm || '') ? hm.split(':')[0] * 60 + +hm.split(':')[1] : null;
 
 /* ---------- 訪問地の候補: 近い場所、直前の記録、その時刻の前後の予定 ---------- */
-const nearby = at => at ? [...nearest(at).map(([m, p]) => [p.id, Math.round(m)]), ...Object.entries(links()).filter(([, k]) => k.at).map(([n, k]) => ['=' + n, Math.round(meters(at, k.at))])].filter(x => x[1] <= 2000).sort((a, b) => a[1] - b[1]).slice(0, 6) : [];
+// 予定に入っている場所(カードのないものも)を先に、近い順に6つ
+const planKey = x => x.place && place(x.place) ? x.place : x.title ? '=' + x.title : '';
+const nearby = (at, date = clock().date) => at ? [...new Map(plan(date).filter(x => x.at && planKey(x)[0] === '=').map(x => ['=' + x.title, Math.round(meters(at, x.at))])), ...nearest(at).map(([m, p]) => [p.id, Math.round(m)]), ...Object.entries(links()).filter(([, k]) => k.at).map(([n, k]) => ['=' + n, Math.round(meters(at, k.at))])].filter(x => x[1] <= 2000).sort((a, b) => a[1] - b[1]).slice(0, 6) : [];
 const spotKey = r => r.pid && place(r.pid) ? r.pid : r.place ? '=' + r.place : '';
 const keyName = v => { if (v[0] === '=') return v.slice(1); const p = v && place(v); return p ? (places().filter(q => short(q.ja) === short(p.ja)).length > 1 ? p.ja : short(p.ja)) : ''; };
 const setKey = (r, v) => { delete r.lk; Object.assign(r, v[0] === '=' ? { pid: '', place: v.slice(1) } : { pid: v, place: '' }); const k = r.place && links()[r.place]; if (k) r.lk = k; return r; };
@@ -19,6 +21,8 @@ const setKey = (r, v) => { delete r.lk; Object.assign(r, v[0] === '=' ? { pid: '
 let LK = {}; try { LK = JSON.parse(localStorage.getItem('tabimado-lk')) || {}; } catch (e) {}
 const links = () => { const o = { ...LK }; for (const r of R) if (!r.deleted && r.lk && r.place && !place(r.pid)) o[r.place] = r.lk; for (const n in o) if (places().some(p => p.ja === n)) delete o[n]; return o; };
 const fresh = () => S.me && Date.now() - S.me.t < 6e5;
+const notHere = date => { const l = (U.days[date] || {}).no; return Array.isArray(l) ? l : []; };
+async function setNot(date, v, on) { const l = notHere(date); if (!v || !dayOf(date) || l.includes(v) === on) return; U.days[date] = { ...U.days[date], no: on ? [...l, v] : l.filter(x => x !== v) }; await saveU(); }
 function cands(date, hm, near, skip) {
   const o = new Map(), now = mins(hm) ?? 720;
   const add = (v, why, s) => { if (!v || !keyName(v)) return; const e = o.get(v); if (!e) o.set(v, { v, why: [why], s }); else { if (e.why.length < 2 && !e.why.includes(why)) e.why.push(why); e.s = Math.min(e.s, s); } };
@@ -28,6 +32,9 @@ function cands(date, hm, near, skip) {
   const it = plan(date).filter(x => mins(x.time) !== null).map(x => [mins(x.time), x.place && place(x.place) ? x.place : '=' + (x.title || ''), x.time.padStart(5, '0')]).filter(x => x[1] !== '=').sort((a, b) => a[0] - b[0]);
   const i = it.filter(x => x[0] <= now + 15).length - 1;
   it.forEach(([t, v, s], n) => { const d = Math.abs(n - i); if (n <= i ? d <= 1 : d <= 2) add(v, `予定 ${s}`, n === i && now - t <= 240 ? 3 : n > i ? 4 + d / 10 : 4.5); });
+  // 同じくらい近いなら、予定にある場所を先に。「違う」と直した場所と、予定から消した場所は、その日は自動で選ばない
+  const here = new Set(plan(date).map(planKey)), no = new Set([...notHere(date), ...plan(date, true).map(planKey).filter(v => !here.has(v))]);
+  for (const e of o.values()) { if (e.s < 1.5 && here.has(e.v)) e.s -= .5; if (no.has(e.v)) e.s += 10; }
   return [...o.values()].sort((a, b) => a.s - b.s).slice(0, 8);
 }
 // 並べて見せるときは時刻順。予定にない場所は、いまの時刻のところに置く
@@ -93,7 +100,7 @@ async function post(o, text) {
 function where(ids) {
   S.wids = ids; const r = ids.length && R.find(x => x.id === ids[0]), n = r ? { date: r.date, hm: hmOf(r) } : clock();
   const l = cands(n.date, n.hm, r ? r.near : fresh() ? nearby(S.me.at) : [], ids), v = r ? spotKey(r) : cur().v;
-  sheet('どこの記録ですか', `${r ? `<p class="sub">${md(r.date)}　${esc(hmOf(r))}${ids.length > 1 ? `　${ids.length}件まとめて直します` : ''}</p>` : ''}<button class="btn go" data-a="lopen">地図のリンクから入れる</button><div class="wl2" style="margin-top:12px">${byClock(l, n.date, n.hm).map(c => cbtn(c, 'wset', c.v === v)).join('')}</div><label class="f">すべての行き先から探す<input id="wq" autocomplete="off" placeholder="名前、街、種類"></label><div id="wr" class="wl2"></div><label class="f">行き先にない場所の名前<input id="wn" value="${esc(v[0] === '=' ? v.slice(1) : '')}"></label><div class="two" style="margin-top:12px"><button class="btn" data-a="wname">この名前にする</button><button class="btn" data-a="wset" data-v="">場所を付けない</button></div>`, '', 'where');
+  sheet('どこの記録ですか', `${v && r ? `<p>いまは<b>「${esc(keyName(v))}」</b>になっています。</p>` : ''}${r ? `<p class="sub">${md(r.date)}　${esc(hmOf(r))}${ids.length > 1 ? `　${ids.length}件まとめて直します` : ''}　写真とコメントはそのまま残ります。</p>` : ''}${l.length ? '<p class="lab">近くと予定から選ぶ</p>' : ''}<div class="wl2" style="margin-top:6px">${byClock(l, n.date, n.hm).map(c => cbtn(c, 'wset', c.v === v)).join('')}</div><button class="btn go" data-a="lopen" style="margin-top:12px">地図のリンクから入れる</button><label class="f">すべての行き先から探す<input id="wq" autocomplete="off" placeholder="名前、街、種類"></label><div id="wr" class="wl2"></div><label class="f">行き先にない場所の名前<input id="wn" value="${esc(v[0] === '=' ? v.slice(1) : '')}"></label><div class="two" style="margin-top:12px"><button class="btn" data-a="wname">この名前にする</button><button class="btn" data-a="wset" data-v="">場所を付けない</button></div>`, '', 'where');
   wfind();
 }
 function wfind() {
@@ -101,9 +108,11 @@ function wfind() {
   if ($('#wr')) $('#wr').innerHTML = l.map(p => cbtn({ v: p.id, why: [p.city + '・' + (p.type || '')] }, 'wset', false)).join('') || '<p class="sub">見つかりません。</p>';
 }
 async function wset(v) {
-  const ids = S.wids || []; if (!ids.length) S.pick = { v, date: clock().date, t: Date.now() };
-  for (const id of ids) { const r = R.find(x => x.id === id && !x.deleted); if (r) await saveRec(setKey({ ...r }, v)); }
-  close(); render(true); toast(v ? `「${keyName(v)}」にしました。` : '場所を外しました。');
+  const ids = S.wids || [], was = []; if (!ids.length) { S.pick = { v, date: clock().date, t: Date.now() }; await setNot(clock().date, v, false); }
+  const l = ids.map(liveRec).filter(Boolean); for (const r of [...l]) l.push(...replies(r).filter(x => !l.includes(x)));
+  for (const r of l) { was.push({ ...r }); await saveRec(setKey({ ...r }, v)); }
+  for (const r of was) { const k = spotKey(r); if (k && k !== v && !R.some(x => !x.deleted && !x.ph && x.date === r.date && spotKey(x) === k)) await setNot(r.date, k, true); await setNot(r.date, v, false); }
+  close(); render(true); toast(v ? `「${keyName(v)}」にしました。` : '場所を外しました。写真とコメントは残っています。', was.length ? async () => { for (const r of was) { await saveRec(r); await setNot(r.date, spotKey(r), false); } } : undefined);
 }
 
 /* ---------- 地図のリンクから場所を入れる。百度地図とAppleマップの「共有」の文やリンクを読む ---------- */
@@ -291,7 +300,7 @@ function story(l) {
     const key = x => spotKey(spot(x) ? { pid: spot(x).id } : x), home = x => x.id.startsWith('w_') && !key(x), k = key(r), p = spot(r); let j = i + 1; while (j < l.length && l[j].date === day && (home(l[j]) || (key(l[j]) === k && !home(r)))) j++;
     const g = l.slice(i, j), us = g.filter(x => !home(x)), a = hmOf(g[0]), z = hmOf((us.length ? us : g).slice(-1)[0]), first = p && !seen.has(day + k), x = first && pic(p); if (p) seen.add(day + k);
     const time = a === z ? a : `${a}〜${z}`, own = us.filter(canEdit).map(x => x.id).join(' ');
-    out += `<section class="st">${x ? `<button class="stp" data-a="place" data-v="${p.id}"><img src="${x.src}" alt="${esc(short(p.ja))}の写真"><span><small>${esc(time)}</small>${esc(short(p.ja))}</span></button>${credit(x)}` : `<h3><small>${esc(time)}</small>${p ? `<button data-a="place" data-v="${p.id}">${esc(short(p.ja))}</button>` : key(r)[0] === '=' && lkAt(g) ? `<button data-a="lshow" data-v="${esc(r.place)}">${esc(r.place)}</button>` : esc(r.place || (home(r) ? '日本から' : '移動中など'))}</h3>`}${first && (p.about || p.rec) ? `<p class="abt">${esc(p.about || p.rec.text)}</p>` : ''}${!p && lkAt(g)?.addr ? `<p class="abt" lang="zh-Hans">${esc(lkAt(g).addr)}</p>` : ''}${flow(g)}<div class="stf"><button data-a="qre" data-v="${g[g.length - 1].id}">ここにひとこと</button>${own && !viewer() ? `<button data-a="where" data-v="${own}">${k ? '場所を直す' : '場所を選ぶ'}</button>` : ''}</div></section>`; i = j;
+    const chg = own && !viewer() ? `<button class="wch" data-a="where" data-v="${own}">場所を変える</button>` : ''; out += `<section class="st">${x ? `<div class="sth"><button class="stp" data-a="place" data-v="${p.id}"><img src="${x.src}" alt="${esc(short(p.ja))}の写真"><span><small>${esc(time)}</small>${esc(short(p.ja))}</span></button>${chg}</div>${credit(x)}` : `<div class="sth">${chg}<h3><small>${esc(time)}</small>${p ? `<button data-a="place" data-v="${p.id}">${esc(short(p.ja))}</button>` : key(r)[0] === '=' && lkAt(g) ? `<button data-a="lshow" data-v="${esc(r.place)}">${esc(r.place)}</button>` : esc(r.place || (home(r) ? '日本から' : '移動中など'))}</h3></div>`}${first && (p.about || p.rec) ? `<p class="abt">${esc(p.about || p.rec.text)}</p>` : ''}${!p && lkAt(g)?.addr ? `<p class="abt" lang="zh-Hans">${esc(lkAt(g).addr)}</p>` : ''}${flow(g)}<div class="stf"><button data-a="qre" data-v="${g[g.length - 1].id}">ここにひとこと</button>${own && !viewer() ? `<button data-a="where" data-v="${own}">${k ? '場所を直す' : '場所を選ぶ'}</button>` : ''}</div></section>`; i = j;
   }
   return out;
 }

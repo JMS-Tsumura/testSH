@@ -86,13 +86,13 @@ async function addPhoto(file) {
 const hmNow = (d = new Date()) => pad(d.getHours()) + ':' + pad(d.getMinutes());
 const short = s => String(s || '').replace(/（.*$/, '');
 const nearest = at => places().map(p => [posOf(p) ? meters(at, posOf(p).at) : Infinity, p]).sort((a, b) => a[0] - b[0]);
-function guess(at, date, hm) { return auto(cands(date, hm, nearby(at))); }
+function guess(at, date, hm) { return auto(cands(date, hm, nearby(at, date))); }
 
 const gone = p => { if (!Y) return; if (Y.up[p]) Y.delp = [...(Y.delp || []), p]; Y.roll = (Y.roll || []).filter(x => x !== p); saveY(); };
 /* ---------- 普通のカメラで撮った写真をまとめて足す。撮った時刻と場所で分ける ---------- */
 async function pickMany(files) {
   toast(`${files.length}枚を入れています。`); const l = []; let bad = 0;
-  for (const f of files) try { const m = readExif(await f.arrayBuffer()), id = await addPhoto(f), w = viewer() && m.date ? clock(new Date(`${m.date}T${m.hm}:00`)) : m.date ? m : clock(), { date, hm } = w; l.push({ id, date, hm, pid: viewer() ? '' : S.pick && !m.at ? cur().v : guess(m.at, date, hm), near: viewer() ? [] : nearby(m.at), known: !!m.date, at: viewer() || !!m.at, pt: `${date}T${hm}:${m.s || '00.000'}`, name: f.name || '' }); } catch (e) { console.error(e); bad++; }
+  for (const f of files) try { const m = readExif(await f.arrayBuffer()), id = await addPhoto(f), w = viewer() && m.date ? clock(new Date(`${m.date}T${m.hm}:00`)) : m.date ? m : clock(), { date, hm } = w; l.push({ id, date, hm, pid: viewer() ? '' : S.pick && !m.at ? cur().v : guess(m.at, date, hm), near: viewer() ? [] : nearby(m.at, date), known: !!m.date, at: viewer() || !!m.at, pt: `${date}T${hm}:${m.s || '00.000'}`, name: f.name || '' }); } catch (e) { console.error(e); bad++; }
   l.sort((a, b) => a.pt.localeCompare(b.pt) || a.name.localeCompare(b.name, 'en', { numeric: true })); /* 選んだ順ではなく、撮った順 */ const out = [], mins = x => +x.hm.slice(0, 2) * 60 + +x.hm.slice(3);
   for (const x of l) { const g = out[out.length - 1], z = g && g[g.length - 1]; if (z && z.date === x.date && z.pid === x.pid && mins(x) - mins(z) <= 30) g.push(x); else out.push([x]); }
   for (const g of out) await saveRec({ ...setKey({ id: myId(), kind: '写真', cat: 'その他', date: g[0].date, hm: g[0].hm, title: '', amount: '', memo: '', near: g[0].near, pt: Object.fromEntries(g.map(x => [x.id, x.pt])) }, g[0].pid), photos: g.map(x => x.id), at: new Date().toISOString(), who: AU ? AU.who : '' });
@@ -120,7 +120,7 @@ async function shoot(file) {
   if (jpg && (Y.roll || []).includes(id)) await keep(writeExif(buf, when, pos), pos); prepared = null; gen++;
   if (locating === wait) locating = null;
   const now = R.find(x => x.id === r.id); if (!now || now.deleted) return;
-  const n = { ...now, near: nearby(pos.at) }, v = chosen || spotKey(now) !== first ? spotKey(now) : auto(cands(date, hm, n.near, [r.id])) || first;
+  const n = { ...now, near: nearby(pos.at, date) }, v = chosen || spotKey(now) !== first ? spotKey(now) : auto(cands(date, hm, n.near, [r.id])) || first;
   await saveRec(setKey(n, v)); if (v !== first) say(v); refresh();
 }
 async function saveRec(r) { r.updated = new Date().toISOString(); await put('records', r); const i = R.findIndex(x => x.id === r.id); if (i < 0) R.push(r); else R[i] = r; changed(); }
