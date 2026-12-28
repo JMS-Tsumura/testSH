@@ -23,7 +23,7 @@ function cands(date, hm, near, skip) {
   const o = new Map(), now = mins(hm) ?? 720;
   const add = (v, why, s) => { if (!v || !keyName(v)) return; const e = o.get(v); if (!e) o.set(v, { v, why: [why], s }); else { if (e.why.length < 2 && !e.why.includes(why)) e.why.push(why); e.s = Math.min(e.s, s); } };
   for (const [id, m] of near || []) add(id, `約${Math.max(10, Math.round(m / 10) * 10)}m`, m <= 400 ? 1 + m / 1000 : 5 + m / 1e4);
-  const before = line(R.filter(r => !r.deleted && !r.ph && r.date === date && !(skip || []).includes(r.id) && !r.id.startsWith('w_') && spotKey(r) && (mins(hmOf(r)) ?? 0) <= now)), l = before[before.length - 1];
+  const before = line(R.filter(r => !r.deleted && !r.ph && !r.to && r.date === date && !(skip || []).includes(r.id) && !r.id.startsWith('w_') && spotKey(r) && (mins(hmOf(r)) ?? 0) <= now)), l = before[before.length - 1];
   if (l) add(spotKey(l), 'さきほど', now - mins(hmOf(l)) <= 90 ? 2 : 6);
   const it = plan(date).filter(x => mins(x.time) !== null).map(x => [mins(x.time), x.place && place(x.place) ? x.place : '=' + (x.title || ''), x.time.padStart(5, '0')]).filter(x => x[1] !== '=').sort((a, b) => a[0] - b[0]);
   const i = it.filter(x => x[0] <= now + 15).length - 1;
@@ -69,11 +69,11 @@ const canEdit = r => !viewer() || (r.id.startsWith('w_') && r.who === AU.who);
 const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const qfoot = () => `<div class="qb"><div id="qtop"></div><div class="qi"><label class="qx" aria-label="撮った写真を選ぶ">${icon('<rect class="f" x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="M4 17l5-4 3.500 2.500L16 11l4.500 4.500"/>')}<input type="file" id="fpick" accept="image/*" multiple></label><label class="qx ed" aria-label="いま撮る">${icon(ICON.record)}<input type="file" id="fshoot" accept="image/*" capture="environment"></label><textarea id="qt" rows="1" aria-label="ひとこと" placeholder="${viewer() ? 'ふたりにひとこと' : 'ひとこと'}">${esc(S.q || '')}</textarea><button class="qgo" data-a="qsend">残す</button></div></div>`;
 function qtop() {
-  const e = $('#qtop'); if (!e) return; const c = cur(), t = (S.q || '').trim(), x = qread(), re = S.re && R.find(r => r.id === S.re && !r.deleted); if (S.re && !re) S.re = null;
+  const e = $('#qtop'); if (!e) return; const to = S.to && liveRec(S.to); if (!to) S.to = null; const c = cur(), t = (S.q || '').trim(), x = qread(), re = S.re && R.find(r => r.id === S.re && !r.deleted); if (S.re && !re) S.re = null;
   const was = e.querySelector('.cands'), left = was && S.cv === c.v ? was.scrollLeft : null, lk = e.querySelector('.qk')?.scrollLeft || 0;
-  e.innerHTML = (re ? `<div class="qre"><span><b>${esc(hmOf(re))}　${esc(spotName(re) || '移動中など')}</b> にひとこと差し込む</span><button data-a="qre" data-v="">やめる</button></div>`
+  e.innerHTML = (to ? `<div class="qre"><span><b>${esc(nick(to.who))}</b>「${esc(gist(to, 20))}」に返信</span><button data-a="reply" data-v="">やめる</button></div>` : re ? `<div class="qre"><span><b>${esc(hmOf(re))}　${esc(spotName(re) || '移動中など')}</b> にひとこと差し込む</span><button data-a="qre" data-v="">やめる</button></div>`
     : viewer() ? '' : `<div class="cands"><button class="cand arr" data-a="arrive"${c.v ? '' : ' disabled'}><b>着いた</b></button>${c.l.map(o => cbtn(o, 'qpid', o.v === c.v)).join('')}<button class="cand" data-a="where" data-v=""><b>ほかの場所</b></button></div>`)
-    + (MONEY.test(t) && !viewer() ? `<div class="qk">${QK.map(([k, n], i) => `<button data-a="qk" data-v="${i}" aria-pressed="${n ? x.amount !== '' && x.cat === n : x.amount === ''}">${n || '金額にしない'}</button>`).join('')}${x.amount !== '' ? `<b>${cny(x.amount)}<small>約${yen(x.amount)}</small></b>` : ''}</div>` : '');
+    + (MONEY.test(t) && !viewer() && !to ? `<div class="qk">${QK.map(([k, n], i) => `<button data-a="qk" data-v="${i}" aria-pressed="${n ? x.amount !== '' && x.cat === n : x.amount === ''}">${n || '金額にしない'}</button>`).join('')}${x.amount !== '' ? `<b>${cny(x.amount)}<small>約${yen(x.amount)}</small></b>` : ''}</div>` : '');
   const l = e.querySelector('.cands'); if (l) { const b = [...l.querySelectorAll('[data-a=qpid]')].find(x => x.dataset.v === c.top); l.scrollLeft = left ?? (b ? b.offsetLeft - l.querySelector('.arr').offsetWidth - 8 : 0); } const k = e.querySelector('.qk'); if (k) k.scrollLeft = lk;
   $('.qgo').disabled = !t; S.cv = c.v;
 }
@@ -81,10 +81,10 @@ const qgrow = () => { const t = $('#qt'); if (t) { t.style.height = 'auto'; t.st
 const qkeep = () => { try { S.q ? localStorage.setItem('tabimado-q', S.q) : localStorage.removeItem('tabimado-q'); } catch (e) {} };
 const qclear = () => { S.q = ''; S.qk = null; qkeep(); if ($('#qt')) $('#qt').value = ''; qgrow(); };
 async function post(o, text) {
-  const c = cur(), re = S.re && R.find(r => r.id === S.re), r = { id: myId(), kind: 'ひとこと', cat: 'その他', date: c.date, hm: c.hm, title: '', amount: '', place: '', pid: '', memo: '', photos: [], at: new Date().toISOString(), who: AU ? AU.who : '', ...o };
-  if (re) { Object.assign(r, { date: re.date, hm: hmOf(re), re: re.id }); setKey(r, spotKey(re)); }
+  const c = cur(), to = S.to && liveRec(S.to), re = to || S.re && R.find(r => r.id === S.re), r = { id: myId(), kind: 'ひとこと', cat: 'その他', date: c.date, hm: c.hm, title: '', amount: '', place: '', pid: '', memo: '', photos: [], at: new Date().toISOString(), who: AU ? AU.who : '', ...o };
+  if (re) { Object.assign(r, { date: re.date, hm: hmOf(re), ...(to ? { to: to.id, ...(to.priv ? { priv: true } : {}) } : { re: re.id }) }); setKey(r, spotKey(re)); }
   else if (!viewer()) { setKey(r, c.v); if (fresh()) r.near = nearby(S.me.at); }
-  await saveRec(r); if (!re) { S.end = true; if (S.rday) S.rday = r.date; } S.re = null; if (S.rec !== 'all') S.rec = 'all';
+  await saveRec(r); if (!re) { S.end = true; if (S.rday) S.rday = r.date; } S.re = S.to = null; if (S.rec !== 'all') S.rec = 'all';
   render(true); if (re) $(`[data-r="${r.id}"]`)?.scrollIntoView({ block: 'center' });
   toast(text, async () => { r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); }); return r;
 }
@@ -195,14 +195,25 @@ const credit = x => `<a class="cr" href="${esc(x.page)}">写真: ${esc(x.by)}（
 const picks = () => { const l = Object.values(PIC); return l.length ? `<div class="sec"><h2>訪問地の写真の出どころ</h2></div><div class="card">${l.map(x => `<p class="sub"><a href="${esc(x.page)}">${esc(x.t)}</a>　${esc(x.by)}　${x.lu ? `<a href="${esc(x.lu)}">${esc(x.lic)}</a>` : esc(x.lic)}</p>`).join('')}<p class="sub">Wikimedia Commonsの写真を縮小しています。</p></div>` : ''; };
 
 /* ---------- 写真へのコメント。写真とは別の記録（ph に写真の番号）にして、3人ともどの写真にも付けられるようにする ---------- */
-const recMain = () => recs().filter(r => !r.ph);
+const recMain = () => recs().filter(r => !r.ph && !rootOf(r));
 const talks = p => R.filter(r => r.ph === p && !r.deleted).sort((a, b) => String(a.at).localeCompare(String(b.at)));
 const cutS = (t, n) => { const a = [...t.replace(/\s+/g, ' ')]; return a.length > n ? a.slice(0, n).join('') + '…' : t; };
-const bub = (p, n) => { const l = talks(p), x = l[l.length - 1]; return x ? `<span class="bub ${WC[x.who] || 'wa'}"><b>${esc(cutS(x.memo, n))}</b>${l.length > 1 ? `<i>${l.length}</i>` : ''}</span>` : ''; };
-const talkList = p => talks(p).map(x => `<div class="say ${WC[x.who] || 'wa'}"><span><i>${esc(nick(x.who))}</i>${esc(x.memo)}</span>${canEdit(x) ? `<button data-a="cdel" data-v="${x.id}">消す</button>` : ''}</div>`).join('');
+// 写真の高さに収まる分だけ、古い順に上から並べる。入りきらないときは古いものをまとめる
+const bub = p => { const l = talks(p); return l.length ? `<span class="bubs">${l.map(x => `<span class="bub ${WC[x.who] || 'wa'}${isNew(x.id) ? ' new' : ''}"><b>${x.to ? '↳ ' : ''}${esc(x.memo)}</b></span>`).join('')}</span>` : ''; };
+const fitBub = e => {
+  const l = [...e.querySelectorAll('.bub:not(.more)')], h = e.clientHeight; e.querySelector('.more')?.remove(); l.forEach(x => { x.hidden = false; }); if (!h) return;
+  const over = () => { const z = l[l.length - 1]; return z.offsetTop + z.offsetHeight > h; }; if (!over()) return;
+  const m = document.createElement('span'); m.className = 'bub more'; e.prepend(m);
+  for (let i = 0; i < l.length - 1; i++) { l[i].hidden = true; m.textContent = `ほか${i + 1}件`; if (!over()) return; }
+};
+const bubEye = new ResizeObserver(l => l.forEach(x => fitBub(x.target)));
+const fillBubs = () => { bubEye.disconnect(); document.querySelectorAll('.bubs').forEach(e => bubEye.observe(e)); };
+const sayOne = (x, act) => `<div class="say ${WC[x.who] || 'wa'}${x.to ? ' re' : ''}${isNew(x.id) ? ' new' : ''}"><span>${x.to ? quote(x) : ''}<i>${esc(nick(x.who))}</i>${esc(x.memo)}</span>${act ? `<button data-a="creply" data-v="${x.id}">返信</button>${canEdit(x) ? `<button data-a="cdel" data-v="${x.id}">消す</button>` : ''}` : ''}</div>`;
+const talkList = p => talks(p).map(x => sayOne(x, true)).join('');
+const cq = () => { const x = S.cto && liveRec(S.cto), e = $('#cq'); if (!x) S.cto = null; if (e) e.innerHTML = x ? `<div class="qre"><span><b>${esc(nick(x.who))}</b>「${esc(gist(x, 20))}」に返信</span><button data-a="creply" data-v="">やめる</button></div>` : ''; };
 function talk(p) {
-  const r = R.find(x => x.photos.includes(p) && !x.deleted); if (!r) return;
-  sheet('写真にコメント', `<img class="photo talkp" data-photo="${p}" alt=""><div id="cl">${talkList(p)}</div><div class="qi" style="margin-top:12px"><textarea id="ct" rows="1" aria-label="コメント" placeholder="コメント"></textarea><button class="qgo" data-a="csend" data-v="${p}">残す</button></div>`, '', 'talk');
+  const r = R.find(x => x.photos.includes(p) && !x.deleted); if (!r) return; S.cto = null; const nw = talks(p).map(x => x.id);
+  sheet('写真にコメント', `<img class="photo talkp" data-photo="${p}" alt=""><div id="cl">${talkList(p)}</div><div id="cq" style="margin-top:12px"></div><div class="qi"><textarea id="ct" rows="1" aria-label="コメント" placeholder="コメント"></textarea><button class="qgo" data-a="csend" data-v="${p}">残す</button></div>`, '', 'talk'); saw(nw);
 }
 // 長押し。指がずれたら、ただのスクロールとして扱う
 let press = null, held = false;
@@ -213,10 +224,46 @@ document.addEventListener('pointerup', () => { letgo(); if (held) $('#ct')?.focu
 document.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 document.addEventListener('contextmenu', e => { if (e.target.closest('.tl,.pvs')) e.preventDefault(); });
 
+/* ---------- 新着。ほかの人の記録のうち、まだ見ていないもの(Y.nw)。画面に出たら見たことにするが、赤い枠は記録を離れるまで残す ---------- */
+const NEW = new Set();
+const isNew = id => !!(Y && Y.nw && Y.nw[id]) || NEW.has(id);
+const holder = p => R.find(x => x.photos.includes(p) && !x.deleted);
+const unseen = () => Object.keys(Y && Y.nw || {}).map(liveRec).filter(r => r && (!r.ph || holder(r.ph)));
+const nwDay = r => (r.ph ? holder(r.ph) : rootOf(r) || r).date;
+function saw(ids) { let n = 0; for (const id of ids) if (Y && Y.nw && Y.nw[id]) { delete Y.nw[id]; NEW.add(id); n++; } if (n) { saveY(); nwMarks(); } }
+const nwAttr = l => { const n = l.filter(isNew); return n.length ? ` data-nw="${n.join(' ')}"` : ''; };
+const nwEye = new IntersectionObserver(l => l.forEach(({ target: e, isIntersecting: on, intersectionRatio: q, intersectionRect: b }) => {
+  clearTimeout(e.nwt); if (on && (q >= .5 || b.height > 150)) e.nwt = setTimeout(() => { if (!document.hidden && e.isConnected && $('#sheet').hidden && $('#pv').hidden) { nwEye.unobserve(e); saw(e.dataset.nw.split(' ')); } }, 900);
+}), { root: $('#main'), rootMargin: '-76px 0px 0px 0px', threshold: [0, .25, .5, 1] });
+function nwMarks() {
+  const l = unseen(), n = l.length, days = new Set(l.map(nwDay)), t = $('#nav [data-v=record]'); if (!t) return;
+  t.querySelector('.nb')?.remove(); if (n) t.insertAdjacentHTML('beforeend', `<em class="nb" aria-label="新着${n}件">${n > 99 ? '99+' : n}</em>`);
+  document.querySelectorAll('.chip[data-a=rday]').forEach(e => e.classList.toggle('dot', days.has(e.dataset.v)));
+  const b = $('#nwp'); if (b) { b.hidden = !n; b.textContent = `新着 ${n}件を見る`; }
+}
+const fillNew = () => { nwEye.disconnect(); if (S.tab === 'record') document.querySelectorAll('#main [data-nw]').forEach(e => nwEye.observe(e)); nwMarks(); };
+function nwGo() {
+  const r = unseen().sort((a, b) => (nwDay(a) + a.at).localeCompare(nwDay(b) + b.at))[0]; if (!r) return nwMarks();
+  const find = () => document.querySelector(`#main [data-nw~="${r.id}"]`); let e = S.rec === 'all' && find();
+  if (!e) { S.rec = 'all'; if (S.rday) S.rday = nwDay(r); S.end = false; render(); e = find(); }
+  if (e) return e.scrollIntoView({ block: 'center' });
+  const p = r.ph || r.photos[0]; if (p) pvopen(p); else saw([r.id]); // 重ねた写真の10枚目からは、大きくして見せる
+}
+
 /* ---------- 流れ ---------- */
 const WC = { 本人: 'wa', 娘: 'wb', 妻: 'wc' };
-const ev = r => `<div class="ev ${WC[r.who] || 'wa'}${r.id.startsWith('w_') ? ' yo' : ''}" data-r="${r.id}"><button data-a="recopen" data-v="${r.id}"><span class="evh"><b>${esc(hmOf(r))}</b>${r.who ? `<i>${esc(nick(r.who))}</i>` : ''}${['ひとこと', '写真'].includes(r.kind) ? '' : `<span>${esc(r.kind)}</span>`}${r.priv ? '<span>自分だけ</span>' : ''}</span>${r.title ? `<strong>${esc(r.title)}</strong>` : ''}${+r.amount ? `<span class="am">${cny(r.amount)}<small>約${yen(r.amount)}</small></span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}</button></div>`;
-const grid = l => l.length ? `<div class="tls n${Math.min(3, l.length)}">${l.map(([p, r]) => `<button class="tl" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}"${l.length > 1 ? ' data-thumb="1"' : ''} alt="">${bub(p, 24)}</button>`).join('')}</div>` : '';
+// 返信。to に相手の番号を持つ。日付と時刻は相手に合わせてあるので、画面には書いた時刻(at)を出す
+const liveRec = id => R.find(x => x.id === id && !x.deleted);
+const saidAt = r => { const c = clock(new Date(r.at)); return (c.date === r.date ? '' : `${+c.date.slice(5, 7)}/${+c.date.slice(8)} `) + c.hm; };
+const gist = (r, n) => cutS(r.title || r.memo || (+r.amount ? cny(r.amount) : '写真'), n);
+const quote = r => { const x = liveRec(r.to); return `<span class="rq ${x ? WC[x.who] || 'wa' : ''}">${x ? `<i>${esc(nick(x.who))}</i>「${esc(gist(x, 14))}」への返信` : `消えた${r.ph ? 'コメント' : 'ひとこと'}への返信`}</span>`; };
+// いちばん上のひとこと。相手が消えたときや、返信に写真や金額を足したときは、ふつうの記録として並べる
+const rootOf = r => { let x = r; const seen = new Set(); while (x.to && !x.photos.length && !+x.amount && !seen.has(x.id)) { seen.add(x.id); const y = liveRec(x.to); if (!y || y.ph) break; x = y; } return x === r ? null : x; };
+const replies = r => R.filter(x => x.to && !x.ph && !x.deleted && rootOf(x) === r).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+const evOne = r => `<div class="ev ${WC[r.who] || 'wa'}${r.id.startsWith('w_') ? ' yo' : ''}${isNew(r.id) ? ' new' : ''}" data-r="${r.id}"${nwAttr([r.id])}><button data-a="recopen" data-v="${r.id}">${r.to ? quote(r) : ''}<span class="evh"><b>${esc(r.to ? saidAt(r) : hmOf(r))}</b>${r.who ? `<i>${esc(nick(r.who))}</i>` : ''}${['ひとこと', '写真'].includes(r.kind) ? '' : `<span>${esc(r.kind)}</span>`}${r.priv ? '<span>自分だけ</span>' : ''}${isNew(r.id) ? '<em>新着</em>' : ''}</span>${r.title ? `<strong>${esc(r.title)}</strong>` : ''}${+r.amount ? `<span class="am">${cny(r.amount)}<small>約${yen(r.amount)}</small></span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}</button><button class="rpb" data-a="reply" data-v="${r.id}">返信</button></div>`;
+const ev = r => { const l = replies(r); return evOne(r) + (l.length ? `<div class="reps">${l.map(evOne).join('')}</div>` : ''); };
+const nwTile = (p, r) => nwAttr([r.id, ...talks(p).map(x => x.id)]);
+const grid = l => l.length ? `<div class="tls n${Math.min(3, l.length)}">${l.map(([p, r]) => `<button class="tl${nwTile(p, r) ? ' new' : ''}${isNew(r.id) ? ' neo' : ''}"${nwTile(p, r)} data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}"${l.length > 1 ? ' data-thumb="1"' : ''} alt="">${bub(p)}</button>`).join('')}</div>` : '';
 // 撮った順。近い時刻の写真は、紙の写真のように少しずつ傾けて重ねる
 const shotAt = ([p, r]) => r.pt && r.pt[p] || `${r.date}T${hmOf(r)}:00`;
 const inOrder = l => l.slice().sort((a, b) => shotAt(a).localeCompare(shotAt(b)));
@@ -225,12 +272,12 @@ function pile(l) {
   if (l.length < 2) return grid(l);
   // 6枚までは2列、それより多いときは3列で9枚まで。重なりは端だけにして、どの写真も見えるようにする
   const n = Math.min(9, l.length), per = n > 6 ? 3 : 2, rows = Math.ceil(n / per), w = per > 2 ? 36 : 51.5, step = w * .93, high = w + (rows - 1) * step + 5;
-  return `<div class="pile" style="aspect-ratio:${(100 / high).toFixed(3)}">${l.slice(0, n).map(([p, r], i) => { const row = i / per | 0, m = Math.min(per, n - row * per), c = i % per, gap = (99 - w) / (per - 1), x = (100 - w - (m - 1) * gap) / 2 + c * gap; return `<button class="tl" style="width:${w}%;left:${x.toFixed(1)}%;top:${((row * step + 1.5 + (c % 2) * 2) / high * 100).toFixed(1)}%;transform:rotate(${(i % 2 ? 1 : -1) * tilt(p)}deg)" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}" data-thumb="1" alt="">${bub(p, 24)}</button>`; }).join('')}${l.length > n ? `<span class="cnt">ほか${l.length - n}枚</span>` : ''}</div>`;
+  return `<div class="pile" style="aspect-ratio:${(100 / high).toFixed(3)}">${l.slice(0, n).map(([p, r], i) => { const row = i / per | 0, m = Math.min(per, n - row * per), c = i % per, gap = (99 - w) / (per - 1), x = (100 - w - (m - 1) * gap) / 2 + c * gap; return `<button class="tl${nwTile(p, r) ? ' new' : ''}${isNew(r.id) ? ' neo' : ''}"${nwTile(p, r)} style="width:${w}%;left:${x.toFixed(1)}%;top:${((row * step + 1.5 + (c % 2) * 2) / high * 100).toFixed(1)}%;transform:rotate(${(i % 2 ? 1 : -1) * tilt(p)}deg)" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}" data-thumb="1" alt="">${bub(p)}</button>`; }).join('')}${l.length > n ? `<span class="cnt">ほか${l.length - n}枚</span>` : ''}</div>`;
 }
 function flow(l) {
   let out = '', t = [];
   const ms = x => Date.parse(shotAt(x).slice(0, 16) + ':00Z'), cut = () => { const o = inOrder(t); t = []; pvl.push(...o.map(([p, r]) => [p, r.id])); let g = []; for (const x of o) { if (g.length && ms(x) - ms(g[g.length - 1]) > 18e5) { out += pile(g); g = []; } g.push(x); } if (g.length) out += pile(g); };
-  for (const r of l) { const said = r.title || r.memo || +r.amount || !r.photos.length, home = r.id.startsWith('w_'); if (!r.photos.length || said || home) cut(); t.push(...r.photos.map(p => [p, r])); if (said || home) cut(); if (said) out += ev(r); else if (home) out += `<p class="by">${esc(hmOf(r))}　らこしの写真</p>`; }
+  for (const r of l) { const said = r.title || r.memo || +r.amount || !r.photos.length || replies(r).length, home = r.id.startsWith('w_'); if (!r.photos.length || said || home) cut(); t.push(...r.photos.map(p => [p, r])); if (said || home) cut(); if (said) out += ev(r); else if (home) out += `<p class="by">${esc(hmOf(r))}　らこしの写真</p>`; }
   cut(); return out;
 }
 function dayHead(day, l) {
@@ -258,41 +305,45 @@ function nowBox() {
 }
 VIEW.record = () => {
   const list = recMain(), seg = `<div class="seg s3">${[['all', '流れ'], ['photo', '写真'], ['money', 'お金']].map(([v, t]) => `<button data-a="rec" data-v="${v}" aria-pressed="${v === S.rec}">${t}</button>`).join('')}</div>`;
-  if (S.rec === 'money') return headRow(seg) + money(list);
+  const nwp = '<button id="nwp" data-a="nwgo" hidden></button>';
+  if (S.rec === 'money') return headRow(seg) + money(recs().filter(r => !r.ph)) + nwp;
   const l = list.filter(r => (S.rec !== 'photo' || r.photos.length) && (!S.rday || r.date === S.rday));
   const days = chips('rday', [['', 'すべて'], ...[...new Set([...D.days.map(d => d.date), ...list.map(r => r.date)])].sort().map(d => [d, `${+d.slice(5, 7)}/${+d.slice(8)}`])], S.rday || '');
   const top = headRow(seg + days), roll = rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '';
-  const more = `<div class="pad ed"><button class="lnk" data-a="recnew">時刻や金額をくわしく入れる</button></div>${roll}`;
-  if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + roll + ([...new Set(o.map(r => r.date))].map(d => { const g = o.filter(r => r.date === d); return dayHead(d, g) + grid(ph(g)).replace('class="tls', 'class="tls all'); }).join('') || '<p class="pad">まだ写真がありません。</p>'); }
+  const more = `<div class="pad ed"><button class="lnk" data-a="recnew">時刻や金額をくわしく入れる</button></div>${roll}${nwp}`;
+  if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + roll + ([...new Set(o.map(r => r.date))].map(d => { const g = o.filter(r => r.date === d); return dayHead(d, g) + grid(ph(g)).replace('class="tls', 'class="tls all'); }).join('') || '<p class="pad">まだ写真がありません。</p>') + nwp; }
   return top + (viewer() ? nowBox() : '') + (l.some(r => r.photos.length) && !R.some(r => r.ph) ? '<p class="pad sub">写真を長押しすると、コメントを付けられます。</p>' : '') + (l.length ? story(l) : `<div class="pad"><p><b>${list.length ? 'この日の記録はまだありません。' : 'まだ記録がありません。'}</b></p><p>${viewer() ? '写真を長押しすると、コメントを付けられます。届くと、ここに時刻の順で並びます。下の欄から、ふたりにひとこと送れます。' : '下の欄に書いて「残す」を押すだけです。キーボードのマイクを押すと、話して書けます。「香水 88元」のように書くと、買い物の合計にも入ります。'}</p></div>`) + more;
 };
 function money(list) {
   const m = list.filter(r => +r.amount), sum = l => l.reduce((a, r) => a + +r.amount, 0), t = sum(m);
   const grp = (key, name) => { const g = {}; m.forEach(r => (g[r[key] || 'その他'] ||= []).push(r)); const e = Object.entries(g).map(([k, l]) => [k, sum(l)]); key === 'date' ? e.sort((a, b) => a[0].localeCompare(b[0])) : e.sort((a, b) => b[1] - a[1]); const mx = Math.max(...e.map(x => x[1])); return `<div class="sec"><h2>${name}</h2></div><ul class="bars">${e.map(([k, v]) => `<li><span>${esc(key === 'date' ? +k.slice(5, 7) + '/' + +k.slice(8) : k)}</span><i style="width:${v / mx * 100}%"></i><span>${cny(v)}<br><span class="sub">${yen(v)}</span></span></li>`).join('')}</ul>`; };
-  return m.length ? `<div class="pad"><div class="total">${cny(t)}</div><p>約${yen(t)}　<span class="sub">1元 = ${rate()}円（${esc(rateNow().date)}に確認）</span></p></div>${grp('date', '日ごと')}${grp('cat', '種類ごと')}<div class="sec"><h2>ひとつずつ</h2></div><div class="st">${line(m).map(ev).join('')}</div>` : '<p class="pad">金額を入れた記録がまだありません。</p>';
+  return m.length ? `<div class="pad"><div class="total">${cny(t)}</div><p>約${yen(t)}　<span class="sub">1元 = ${rate()}円（${esc(rateNow().date)}に確認）</span></p></div>${grp('date', '日ごと')}${grp('cat', '種類ごと')}<div class="sec"><h2>ひとつずつ</h2></div><div class="st">${line(m).map(evOne).join('')}</div>` : '<p class="pad">金額を入れた記録がまだありません。</p>';
 }
 
 /* ---------- 押したとき ---------- */
 Object.assign(A, {
-  qsend: async () => { const t = (S.q || '').trim(); if (!t) return; const x = qread(); qclear(); qtop(); await post(x, x.amount !== '' ? `${cny(x.amount)}を残しました。` : '残しました。'); },
-  arrive: async () => { const v = cur().v, l = line(recMain().filter(r => !r.id.startsWith('w_'))).pop(); if (!v) return; if (l && l.memo === '着きました' && spotKey(l) === v && Date.now() - Date.parse(l.at) < 6e5) return toast('もう残してあります。'); await post({ memo: '着きました' }, `「${keyName(v)}」に着いたと残しました。`); },
+  qsend: async () => { const t = (S.q || '').trim(); if (!t) return; const x = S.to ? { memo: t, amount: '' } : qread(); qclear(); qtop(); await post(x, x.amount !== '' ? `${cny(x.amount)}を残しました。` : S.to ? '返信しました。' : '残しました。'); },
+  arrive: async () => { S.to = null; const v = cur().v, l = line(recMain().filter(r => !r.id.startsWith('w_'))).pop(); if (!v) return; if (l && l.memo === '着きました' && spotKey(l) === v && Date.now() - Date.parse(l.at) < 6e5) return toast('もう残してあります。'); await post({ memo: '着きました' }, `「${keyName(v)}」に着いたと残しました。`); },
   qpid: v => { S.pick = { v: v === cur().v ? '' : v, date: clock().date, t: Date.now() }; qtop(); },
   qk: v => { S.qk = QK[+v]; qtop(); },
   talk: v => { pvclose(); talk(v); $('#ct')?.focus(); },
-  csend: async v => { const t = val('ct'); if (!t) return; const r = R.find(x => x.photos.includes(v) && !x.deleted); if (!r) return close(); $('#ct').value = ''; await saveRec({ id: myId(), kind: 'コメント', cat: 'その他', ph: v, date: r.date, hm: hmOf(r), title: '', amount: '', place: '', pid: '', memo: t, photos: [], at: new Date().toISOString(), who: AU ? AU.who : '', ...(r.priv ? { priv: true } : {}) }); close(); render(true); toast('写真にコメントを付けました。'); },
-  cdel: async v => { const r = R.find(x => x.id === v); if (!canEdit(r)) return; const p = r.ph; r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); if ($('#cl')) $('#cl').innerHTML = talkList(p); render(true); toast('コメントを消しました。', async () => { delete r.deleted; await put('records', r); changed(); if ($('#cl')) $('#cl').innerHTML = talkList(p); }); },
-  qre: v => { S.re = v || null; qtop(); if (v) $('#qt')?.focus(); },
+  csend: async v => { const t = val('ct'); if (!t) return; const r = R.find(x => x.photos.includes(v) && !x.deleted); if (!r) return close(); $('#ct').value = ''; await saveRec({ id: myId(), kind: 'コメント', cat: 'その他', ph: v, date: r.date, hm: hmOf(r), title: '', amount: '', place: '', pid: '', memo: t, photos: [], at: new Date().toISOString(), who: AU ? AU.who : '', ...(S.cto && liveRec(S.cto)?.ph === v ? { to: S.cto } : {}), ...(r.priv ? { priv: true } : {}) }); close(); render(true); toast('写真にコメントを付けました。'); },
+  cdel: async v => { const r = R.find(x => x.id === v); if (!canEdit(r)) return; const p = r.ph; r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); if ($('#cl')) { $('#cl').innerHTML = talkList(p); cq(); } render(true); toast('コメントを消しました。', async () => { delete r.deleted; await put('records', r); changed(); if ($('#cl')) $('#cl').innerHTML = talkList(p); }); },
+  reply: v => { S.to = v || null; S.re = null; if (!v) return qtop(); close(); if (S.tab !== 'record') { S.tab = 'record'; const x = rootOf(liveRec(v)) || liveRec(v); if (S.rday) S.rday = x.date; S.rec = 'all'; render(); $(`[data-r="${v}"]`)?.scrollIntoView({ block: 'center' }); } else qtop(); $('#qt')?.focus(); },
+  nwgo: nwGo,
+  creply: v => { S.cto = v || null; cq(); $('#ct')?.focus(); },
+  qre: v => { S.to = null; S.re = v || null; qtop(); if (v) $('#qt')?.focus(); },
   where: v => where(v ? v.split(' ') : []), wset, wname: () => { const t = val('wn'); return t ? wset('=' + t) : toast('名前を入れてください。'); },
   lopen: () => lopen(), lset, lgo: async () => { if (!val('ln')) return toast('名前を入れてください。'); await lset(); S.rday = ''; await A.arrive(); $('#main').scrollTop = 1e9; }, lshow, ladd,
   lpaste: async () => { try { const t = await navigator.clipboard.readText(); if (!t.trim()) return toast('コピーしたものがありません。'); if (!$('#lt')) return; $('#lt').value = t; for (const i of ['ln', 'la']) $('#' + i).value = ''; lread(); } catch (e) { $('#lt')?.focus(); toast('下の欄を長押しして貼ってください。'); } },
   fp: v => { $('#fpid').value = v[0] === '=' ? '' : v; $('#fplace').value = v[0] === '=' ? v.slice(1) : ''; readForm(); document.querySelectorAll('#sheet .cand').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'qt' && !viewer() && !S.re && MAPURL.test(e.target.value)) { const t = e.target.value; qclear(); qtop(); e.target.blur(); S.wids = []; return lopen(t); } if (e.target.id === 'qt') { S.q = e.target.value; if (!MONEY.test(S.q)) S.qk = null; qkeep(); qgrow(); qtop(); } if (e.target.id === 'wq') wfind(); if (e.target.id === 'lt') { clearTimeout(lread.t); lread.t = setTimeout(() => $('#lt') && lread(), 300); } if (e.target.id === 'ct') { e.target.style.height = 'auto'; e.target.style.height = Math.min(132, e.target.scrollHeight + 4) + 'px'; } });
+document.addEventListener('input', e => { if (e.target.id === 'qt' && !viewer() && !S.re && !S.to && MAPURL.test(e.target.value)) { const t = e.target.value; qclear(); qtop(); e.target.blur(); S.wids = []; return lopen(t); } if (e.target.id === 'qt') { S.q = e.target.value; if (!MONEY.test(S.q)) S.qk = null; qkeep(); qgrow(); qtop(); } if (e.target.id === 'wq') wfind(); if (e.target.id === 'lt') { clearTimeout(lread.t); lread.t = setTimeout(() => $('#lt') && lread(), 300); } if (e.target.id === 'ct') { e.target.style.height = 'auto'; e.target.style.height = Math.min(132, e.target.scrollHeight + 4) + 'px'; } });
 // 下のボタンを押してもキーボードを閉じない
 document.addEventListener('mousedown', e => { if (e.target.closest('.qb') && e.target.id !== 'qt') e.preventDefault(); });
 // 書いている間は下の並びをかくし、キーボードの上にぴったり収める
 const vv = window.visualViewport, fit = () => { const all = Math.max(innerHeight, document.documentElement.clientHeight), on = document.activeElement?.id === 'qt' && !!vv && all - vv.height > 80; document.body.classList.toggle('qon', on); document.body.style.height = on ? vv.height + 'px' : ''; if (on) scrollTo(0, 0); };
-document.addEventListener('focusin', e => { if (e.target.id === 'qt') { fit(); setTimeout(() => { if (!S.re && S.rday === clock().date) $('#main').scrollTop = 1e9; }, 350); } });
+document.addEventListener('focusin', e => { if (e.target.id === 'qt') { fit(); setTimeout(() => { if (!S.re && !S.to && S.rday === clock().date) $('#main').scrollTop = 1e9; }, 350); } });
 document.addEventListener('focusout', e => { if (e.target.id === 'qt') setTimeout(() => { fit(); refresh(); }, 60); });
 vv?.addEventListener('resize', fit);
 // 許可してあるときだけ、記録を開いたら近い場所を調べる

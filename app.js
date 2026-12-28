@@ -506,11 +506,11 @@ async function photoURL(id, thumb) {
 const drop = id => { const u = urls.get(id); if (u) { urls.delete(id); setTimeout(() => URL.revokeObjectURL(u), 1000); } };
 // 見えてきた写真だけを開く。枚数が増えても重くしない
 const eye = new IntersectionObserver(l => l.forEach(async e => { const i = e.target; if (!e.isIntersecting || i.src) return; eye.unobserve(i); const u = await photoURL(i.dataset.photo, i.dataset.thumb).catch(() => ''); if (u) { i.src = u; i.parentElement.classList.remove('wait'); } else i.parentElement.classList.add('wait'); }), { rootMargin: '300px' });
-const fillPhotos = () => document.querySelectorAll('img[data-photo]:not([src])').forEach(i => { eye.unobserve(i); eye.observe(i); });
+const fillPhotos = () => document.querySelectorAll('img[data-photo]:not([src])').forEach(i => { eye.unobserve(i); eye.observe(i); }) || fillBubs() || fillNew();
 
 function openRec(id) {
   const r = R.find(x => x.id === id); if (!r) return;
-  sheet(r.title || r.kind, `<p><span class="tag">${esc(r.kind)}</span>　${md(r.date)}　${esc(hmOf(r))}${spotName(r) ? '　' + esc(spotName(r)) : ''}${r.who ? '　' + esc(nick(r.who)) : ''}${r.priv ? '　自分だけ' : ''}</p>${+r.amount ? `<p style="margin-top:8px"><b style="font-size:24px">${cny(r.amount)}</b>　約${yen(r.amount)}　<span class="sub">${esc(r.cat)}</span></p>` : ''}${r.memo ? `<p style="white-space:pre-wrap;margin-top:10px">${esc(r.memo)}</p>` : ''}${r.photos.map(p => `<img class="photo" data-photo="${p}" alt="写真">`).join('')}`,
+  sheet(r.title || r.kind, `<p><span class="tag">${esc(r.kind)}</span>　${md(r.date)}　${esc(hmOf(r))}${spotName(r) ? '　' + esc(spotName(r)) : ''}${r.who ? '　' + esc(nick(r.who)) : ''}${r.priv ? '　自分だけ' : ''}</p>${+r.amount ? `<p style="margin-top:8px"><b style="font-size:24px">${cny(r.amount)}</b>　約${yen(r.amount)}　<span class="sub">${esc(r.cat)}</span></p>` : ''}${r.to ? `<p style="margin-top:10px">${quote(r)}</p>` : ''}${r.memo ? `<p style="white-space:pre-wrap;margin-top:10px">${esc(r.memo)}</p>` : ''}${r.photos.map(p => `<img class="photo" data-photo="${p}" alt="写真">`).join('')}`,
     canEdit(r) ? `<div class="two"><button class="btn" data-a="recedit" data-v="${id}">書き直す</button><button class="btn" data-a="recdel" data-v="${id}">消す</button></div>` : '');
 }
 
@@ -594,7 +594,7 @@ const A = {
   unfilter: () => { S.pday = S.show = ''; M = null; render(); },
   locate, mall: () => { mapAll($('#map')); mapDraw(); }, mnear: () => { mapNear($('#map')); mapDraw(); }, mzoom: v => { mapZoom(+v); mapDraw(); },
   here: async v => { if (!navigator.geolocation) return toast('このiPhoneでは現在地を使えません。'); toast('現在地を調べています。'); let q; try { q = await ask({ enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 }); } catch (e) { return toast('現在地が分かりませんでした。位置情報の許可を確かめてください。'); } const old = U.ats[v]; U.ats[v] = [+q.coords.latitude.toFixed(5), +q.coords.longitude.toFixed(5)]; await saveU(); toast(`いまいる所を位置にしました。誤差は約${Math.round(q.coords.accuracy)}mです。`, () => { if (old) U.ats[v] = old; else delete U.ats[v]; return saveU(); }); },
-  tab: v => { S.tab = v; if (v !== 'places') stopWatch(); else if (S.me) startWatch(); if (v === 'record') { const t = clock().date; if (S.rday === null || S.rseen !== t) { S.rday = dayOf(t) || recs().some(r => r.date === t) ? t : ''; S.rseen = t; } if (S.rday === t) S.end = true; here1(); } if (v === 'today' && dayOf(today())) S.day = today(); render(); },
+  tab: v => { if (S.tab === 'record' && v !== 'record') NEW.clear(); S.tab = v; if (v !== 'places') stopWatch(); else if (S.me) startWatch(); if (v === 'record') { const t = clock().date; if (S.rday === null || S.rseen !== t) { S.rday = dayOf(t) || recs().some(r => r.date === t) ? t : ''; S.rseen = t; } if (S.rday === t) S.end = true; here1(); } if (v === 'today' && dayOf(today())) S.day = today(); render(); },
   day: v => { S.day = v; render(); },
   city: v => { S.city = v; M = null; render(true); }, type: v => { S.type = v; M = null; render(true); }, pday: v => { S.pday = v; render(true); },
   wcat: v => { S.wcat = v; S.word = null; render(); }, word: v => { S.word = v; render(); }, rec: v => { S.rec = v; render(); }, rday: v => { S.rday = v; S.end = v === clock().date; render(); },
@@ -684,7 +684,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#pv').hidden) pvclose(); else if (!$('#full').hidden) A.unfull(); else if (!$('#sheet').hidden) A.close(); } });
 // 画面に戻ったとき、日付が変わっていれば今日へ進める
 let seen = today();
-document.addEventListener('visibilitychange', () => { if (document.hidden) return stopWatch(); if (!D) return; if (today() !== seen) { seen = today(); if (dayOf(seen)) S.day = seen; } if (S.tab === 'places' && S.me) startWatch(); if (S.tab === 'today' && $('#sheet').hidden) render(true); S.reg?.update().catch(() => {}); net(); sync(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { NEW.clear(); return stopWatch(); } if (!D) return; if (today() !== seen) { seen = today(); if (dayOf(seen)) S.day = seen; } if (S.tab === 'places' && S.me) startWatch(); if (S.tab === 'today' && $('#sheet').hidden) render(true); S.reg?.update().catch(() => {}); net(); sync(); });
 addEventListener('online', () => { if (D && db) { net(); sync(); } });
 setInterval(() => { if (D && !document.hidden) sync(); }, 45000);
 setInterval(() => { if (D && S.tab === 'today' && !document.hidden && $('#sheet').hidden && $('#full').hidden) render(true); }, 60000);

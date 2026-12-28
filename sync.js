@@ -81,7 +81,7 @@ function clean(kind, id, d) {
   if (kind === 'pnote') return typeof d === 'string' ? d : null;
   if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
   if (kind === 'rec') {
-    if (d.id !== id || !/^\d{4}-\d\d-\d\d$/.test(d.date) || !Array.isArray(d.photos) || !isStr(d, ['title', 'place', 'memo', 'kind', 'cat', 'who', 'hm', 'pid', 'updated', 're', 'ph'])) return null;
+    if (d.id !== id || !/^\d{4}-\d\d-\d\d$/.test(d.date) || !Array.isArray(d.photos) || !isStr(d, ['title', 'place', 'memo', 'kind', 'cat', 'who', 'hm', 'pid', 'updated', 're', 'ph', 'to'])) return null;
     if (d.near && !(Array.isArray(d.near) && d.near.every(x => Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])))) delete d.near;
     if (d.lk && !(typeof d.lk === 'object' && isStr(d.lk, ['url', 'zh', 'addr']) && (!d.lk.at || (Array.isArray(d.lk.at) && d.lk.at.length === 2 && d.lk.at.every(Number.isFinite))))) delete d.lk;
     d.photos = d.photos.filter(p => PID.test(p)); if (d.pt && !(typeof d.pt === 'object' && Object.values(d.pt).every(x => typeof x === 'string'))) delete d.pt; d.at = String(d.at || ''); d.amount = num(d.amount ?? ''); return d;
@@ -104,7 +104,7 @@ async function apply(row) {
     const old = R.find(x => x.id === id);
     if (old && old.priv) return false;
     if (!d) { if (old) { R = R.filter(x => x !== old); for (const p of old.photos) await del('photos', p); await del('records', id); } }
-    else { await put('records', d); setIn(R, d); for (const p of d.photos) if (!(await get('photos', p))) Y.up[p] = 1; }
+    else { if (!old && Y.nwon && d.who && AU && d.who !== AU.who) (Y.nw ||= {})[id] = 1; await put('records', d); setIn(R, d); for (const p of d.photos) if (!(await get('photos', p))) Y.up[p] = 1; }
   } else if (kind === 'pnote') {
     if (d) U.pnotes[id] = d; else delete U.pnotes[id];
   } else if (d) { if (kind === 'item') setIn(U.items, d); if (kind === 'place') { setIn(U.places, d); if (d.ph && !(await get('photos', d.ph))) Y.up[d.ph] = 1; } if (kind === 'edit') U.edits[id] = d; if (kind === 'day') U.days[id] = d; }
@@ -112,6 +112,7 @@ async function apply(row) {
   Y.m[k] = [at, d === null ? '' : sig(d), 0]; return !same;
 }
 async function pull() {
+  Y.nwon = !!Y.rev || R.some(r => r.who && r.who !== AU.who); // はじめて受け取る分は、新着にしない
   let n = 0, from = Math.max(0, (Y.rev || 0) - (Y.rev ? 100 : 0));
   for (;;) {
     const r = await api(`/rest/v1/entries?select=kind,id,data,deleted,at,rev&rev=gt.${from}&order=rev.asc&limit=500`), l = json(r);
@@ -171,7 +172,7 @@ function sync() {
     try {
       mark(); let n = await pull();
       let no = false; try { if (await push()) n += await pull(); } catch (e) { if (!viewer() || !/ 40[13]$/.test(e.message)) throw e; no = true; }
-      delete Y.first; Y.last = Date.now(); Y.err = no ? 'ひとことと写真を送るには、Supabaseに貼る文をもう一度実行してください。' : ''; await saveY(); if (n) refresh();
+      delete Y.first; Y.last = Date.now(); Y.err = no ? 'ひとことと写真を送るには、Supabaseに貼る文をもう一度実行してください。' : ''; await saveY(); if (n) refresh(); fillNew();
       if (!no) await photosOut();
       await photosIn(); return true;
     } catch (e) { console.warn(e); Y.err = e instanceof Out ? e.message : 'いまは送れません。つながったら自動で送ります。'; await saveY(); return false; }
