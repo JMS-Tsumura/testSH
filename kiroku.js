@@ -30,13 +30,21 @@ function cands(date, hm, near, skip) {
   it.forEach(([t, v, s], n) => { const d = Math.abs(n - i); if (n <= i ? d <= 1 : d <= 2) add(v, `予定 ${s}`, n === i && now - t <= 240 ? 3 : n > i ? 4 + d / 10 : 4.5); });
   return [...o.values()].sort((a, b) => a.s - b.s).slice(0, 8);
 }
+// 並べて見せるときは時刻順。予定にない場所は、いまの時刻のところに置く
+function byClock(l, date, hm) {
+  const now = mins(hm) ?? 720, it = plan(date).filter(x => mins(x.time) !== null);
+  return l.map(c => {
+    const near = it.filter(x => (x.place && place(x.place) ? x.place : '=' + (x.title || '')) === c.v).sort((a, b) => Math.abs(mins(a.time) - now) - Math.abs(mins(b.time) - now))[0], said = c.why.map(w => /^予定 (.+)/.exec(w)).find(Boolean);
+    const tm = said ? said[1] : near ? near.time.padStart(5, '0') : ''; return { ...c, t: tm ? mins(tm) : now, why: tm && !said ? [...c.why.slice(0, 1), `予定 ${tm}`] : c.why };
+  }).sort((a, b) => a.t - b.t);
+}
 const auto = l => l[0] && l[0].s <= 3 ? l[0].v : '';
 // 下の欄で選んでいる訪問地。自分で選んだものは2時間か日付が変わるまで続く
 function cur() {
   const n = clock(), l = cands(n.date, n.hm, fresh() ? nearby(S.me.at) : []);
   if (S.pick && (S.pick.date !== n.date || Date.now() - S.pick.t > 72e5)) S.pick = null;
   const v = S.pick ? S.pick.v : auto(l); if (v && !l.some(x => x.v === v)) l.unshift({ v, why: ['選択中'], s: 0 });
-  return { v, l: v ? [l.find(x => x.v === v), ...l.filter(x => x.v !== v)] : l, ...n };
+  return { v, top: v || (l[0] ? l[0].v : ''), l: byClock(l, n.date, n.hm), ...n };
 }
 const cbtn = (c, act, on) => `<button class="cand" data-a="${act}" data-v="${esc(c.v)}" aria-pressed="${on}"><b>${esc(keyName(c.v))}</b><small>${esc(c.why.join('・'))}</small></button>`;
 
@@ -62,11 +70,11 @@ const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const qfoot = () => `<div class="qb"><div id="qtop"></div><div class="qi"><label class="qx" aria-label="撮った写真を選ぶ">${icon('<rect class="f" x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="M4 17l5-4 3.500 2.500L16 11l4.500 4.500"/>')}<input type="file" id="fpick" accept="image/*" multiple></label><label class="qx ed" aria-label="いま撮る">${icon(ICON.record)}<input type="file" id="fshoot" accept="image/*" capture="environment"></label><textarea id="qt" rows="1" aria-label="ひとこと" placeholder="${viewer() ? 'ふたりにひとこと' : 'ひとこと'}">${esc(S.q || '')}</textarea><button class="qgo" data-a="qsend">残す</button></div></div>`;
 function qtop() {
   const e = $('#qtop'); if (!e) return; const c = cur(), t = (S.q || '').trim(), x = qread(), re = S.re && R.find(r => r.id === S.re && !r.deleted); if (S.re && !re) S.re = null;
-  const left = S.cv === c.v && e.querySelector('.cands')?.scrollLeft || 0, lk = e.querySelector('.qk')?.scrollLeft || 0;
+  const was = e.querySelector('.cands'), left = was && S.cv === c.v ? was.scrollLeft : null, lk = e.querySelector('.qk')?.scrollLeft || 0;
   e.innerHTML = (re ? `<div class="qre"><span><b>${esc(hmOf(re))}　${esc(spotName(re) || '移動中など')}</b> にひとこと差し込む</span><button data-a="qre" data-v="">やめる</button></div>`
     : viewer() ? '' : `<div class="cands"><button class="cand arr" data-a="arrive"${c.v ? '' : ' disabled'}><b>着いた</b></button>${c.l.map(o => cbtn(o, 'qpid', o.v === c.v)).join('')}<button class="cand" data-a="where" data-v=""><b>ほかの場所</b></button></div>`)
     + (MONEY.test(t) && !viewer() ? `<div class="qk">${QK.map(([k, n], i) => `<button data-a="qk" data-v="${i}" aria-pressed="${n ? x.amount !== '' && x.cat === n : x.amount === ''}">${n || '金額にしない'}</button>`).join('')}${x.amount !== '' ? `<b>${cny(x.amount)}<small>約${yen(x.amount)}</small></b>` : ''}</div>` : '');
-  const l = e.querySelector('.cands'); if (l) l.scrollLeft = left; const k = e.querySelector('.qk'); if (k) k.scrollLeft = lk;
+  const l = e.querySelector('.cands'); if (l) { const b = [...l.querySelectorAll('[data-a=qpid]')].find(x => x.dataset.v === c.top); l.scrollLeft = left ?? (b ? b.offsetLeft - l.querySelector('.arr').offsetWidth - 8 : 0); } const k = e.querySelector('.qk'); if (k) k.scrollLeft = lk;
   $('.qgo').disabled = !t; S.cv = c.v;
 }
 const qgrow = () => { const t = $('#qt'); if (t) { t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight + 4) + 'px'; } };
@@ -85,7 +93,7 @@ async function post(o, text) {
 function where(ids) {
   S.wids = ids; const r = ids.length && R.find(x => x.id === ids[0]), n = r ? { date: r.date, hm: hmOf(r) } : clock();
   const l = cands(n.date, n.hm, r ? r.near : fresh() ? nearby(S.me.at) : [], ids), v = r ? spotKey(r) : cur().v;
-  sheet('どこの記録ですか', `${r ? `<p class="sub">${md(r.date)}　${esc(hmOf(r))}${ids.length > 1 ? `　${ids.length}件まとめて直します` : ''}</p>` : ''}<button class="btn go" data-a="lopen">地図のリンクから入れる</button><div class="wl2" style="margin-top:12px">${l.map(c => cbtn(c, 'wset', c.v === v)).join('')}</div><label class="f">すべての行き先から探す<input id="wq" autocomplete="off" placeholder="名前、街、種類"></label><div id="wr" class="wl2"></div><label class="f">行き先にない場所の名前<input id="wn" value="${esc(v[0] === '=' ? v.slice(1) : '')}"></label><div class="two" style="margin-top:12px"><button class="btn" data-a="wname">この名前にする</button><button class="btn" data-a="wset" data-v="">場所を付けない</button></div>`, '', 'where');
+  sheet('どこの記録ですか', `${r ? `<p class="sub">${md(r.date)}　${esc(hmOf(r))}${ids.length > 1 ? `　${ids.length}件まとめて直します` : ''}</p>` : ''}<button class="btn go" data-a="lopen">地図のリンクから入れる</button><div class="wl2" style="margin-top:12px">${byClock(l, n.date, n.hm).map(c => cbtn(c, 'wset', c.v === v)).join('')}</div><label class="f">すべての行き先から探す<input id="wq" autocomplete="off" placeholder="名前、街、種類"></label><div id="wr" class="wl2"></div><label class="f">行き先にない場所の名前<input id="wn" value="${esc(v[0] === '=' ? v.slice(1) : '')}"></label><div class="two" style="margin-top:12px"><button class="btn" data-a="wname">この名前にする</button><button class="btn" data-a="wset" data-v="">場所を付けない</button></div>`, '', 'where');
   wfind();
 }
 function wfind() {
