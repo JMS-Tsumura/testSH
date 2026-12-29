@@ -86,17 +86,17 @@ async function addPhoto(file) {
 const hmNow = (d = new Date()) => pad(d.getHours()) + ':' + pad(d.getMinutes());
 const short = s => String(s || '').replace(/（.*$/, '');
 const nearest = at => places().map(p => [posOf(p) ? meters(at, posOf(p).at) : Infinity, p]).sort((a, b) => a[0] - b[0]);
-function guess(at, date, hm) { return auto(cands(date, hm, nearby(at, date))); }
+function guess(at, date, hm) { return auto(cands(date, hm, nearby(at, tday(date, hm)))); }
 
 const gone = p => { if (!Y) return; if (Y.up[p]) Y.delp = [...(Y.delp || []), p]; Y.roll = (Y.roll || []).filter(x => x !== p); saveY(); };
 /* ---------- 普通のカメラで撮った写真をまとめて足す。撮った時刻と場所で分ける ---------- */
 async function pickMany(files) {
   toast(`${files.length}枚を入れています。`); const l = []; let bad = 0;
-  for (const f of files) try { const m = readExif(await f.arrayBuffer()), id = await addPhoto(f), w = viewer() && m.date ? clock(new Date(`${m.date}T${m.hm}:00`)) : m.date ? m : clock(), { date, hm } = w; l.push({ id, date, hm, pid: viewer() ? '' : S.pick && !m.at ? cur().v : guess(m.at, date, hm), near: viewer() ? [] : nearby(m.at, date), known: !!m.date, at: viewer() || !!m.at, pt: `${date}T${hm}:${m.s || '00.000'}`, name: f.name || '' }); } catch (e) { console.error(e); bad++; }
+  for (const f of files) try { const m = readExif(await f.arrayBuffer()), id = await addPhoto(f), w = viewer() && m.date ? clock(new Date(`${m.date}T${m.hm}:00`)) : m.date ? m : clock(), { date, hm } = w; l.push({ id, date, hm, pid: viewer() ? '' : S.pick && !m.at ? cur().v : guess(m.at, date, hm), near: viewer() ? [] : nearby(m.at, tday(date, hm)), known: !!m.date, at: viewer() || !!m.at, pt: `${date}T${hm}:${m.s || '00.000'}`, name: f.name || '' }); } catch (e) { console.error(e); bad++; }
   l.sort((a, b) => a.pt.localeCompare(b.pt) || a.name.localeCompare(b.name, 'en', { numeric: true })); /* 選んだ順ではなく、撮った順 */ const out = [], mins = x => +x.hm.slice(0, 2) * 60 + +x.hm.slice(3);
-  for (const x of l) { const g = out[out.length - 1], z = g && g[g.length - 1]; if (z && z.date === x.date && z.pid === x.pid && mins(x) - mins(z) <= 30) g.push(x); else out.push([x]); }
+  for (const x of l) { const g = out[out.length - 1], z = g && g[g.length - 1]; if (z && z.date === x.date && dawn(z.hm) === dawn(x.hm) && z.pid === x.pid && mins(x) - mins(z) <= 30) g.push(x); else out.push([x]); }
   for (const g of out) await saveRec({ ...setKey({ id: myId(), kind: '写真', cat: 'その他', date: g[0].date, hm: g[0].hm, title: '', amount: '', memo: '', near: g[0].near, pt: Object.fromEntries(g.map(x => [x.id, x.pt])) }, g[0].pid), photos: g.map(x => x.id), at: new Date().toISOString(), who: AU ? AU.who : '' });
-  S.tab = 'record'; S.rec = 'all'; if (l.length) S.rday = l.every(x => x.date === l[0].date) ? l[0].date : ''; S.end = true; render();
+  S.tab = 'record'; S.rec = 'all'; if (l.length) S.rday = l.every(x => dayR(x) === dayR(l[0])) ? dayR(l[0]) : ''; S.end = true; render();
   toast(`${l.length}枚を入れました。${l.some(x => !x.known) ? '撮った時刻が分からない写真は、いまの時刻にしました。' : ''}${l.some(x => !x.at) ? `${l.filter(x => !x.at).length}枚は場所の情報がなく、訪問地は予定から推測しました。違うときは「場所を直す」で選べます。` : ''}${bad ? `${bad}枚は読めませんでした。` : ''}`);
 }
 
@@ -112,7 +112,7 @@ async function shoot(file) {
   const keep = (b, pos) => put('photos', { id: 'o_' + id, data: b, pos: !!pos, when: when.getTime(), type: jpg ? 'image/jpeg' : file.type || 'image/jpeg' });
   await keep(jpg ? writeExif(buf, when, null) : buf); Y.roll = [...(Y.roll || []), id]; await saveY();
   const r = setKey({ id: uid('r'), kind: '写真', cat: 'その他', date, hm, title: '', amount: '', memo: '', ...text, photos: [id], pt: { [id]: `${date}T${hm}:${pad(when.getSeconds())}.${String(when.getMilliseconds()).padStart(3, '0')}` }, at: when.toISOString(), who: AU ? AU.who : '' }, first);
-  await saveRec(r); S.tab = 'record'; S.rec = 'all'; if (S.rday) S.rday = date; S.end = true; render();
+  await saveRec(r); S.tab = 'record'; S.rec = 'all'; if (S.rday) S.rday = tday(date, hm); S.end = true; render();
   const say = v => toast(v ? `写真を「${keyName(v)}」に残しました。` : '写真を残しました。', () => where([r.id]), '場所を直す'); say(first);
   prepared = null; gen++;
   const wait = locating = locate1(); const q = await wait; if (!q) { if (locating === wait) locating = null; return; }
@@ -147,6 +147,17 @@ async function rolled() { const p = given; if (p) { for (const id of p.ids) awai
 
 /* ---------- 旅の記録: 日付、訪問地、時刻の順 ---------- */
 const hmOf = r => { if (r.hm) return r.hm; const d = new Date(r.at); return isNaN(d) ? '' : d.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: r.date >= '2026-12-28' && r.date <= '2027-01-01' ? 'Asia/Shanghai' : 'Asia/Tokyo' }); };
+// 深夜3時より前は、前の日の続きとして扱う。日付と時刻そのものは変えず、並べる日だけを変える
+const dawn = hm => /^0?[0-2]:/.test(hm || ''), prevDay = d => new Date(Date.parse(d + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
+const tday = (date, hm) => dawn(hm) ? prevDay(date) : date, dayR = r => tday(r.date, hmOf(r)), tnow = () => { const c = clock(); return tday(c.date, c.hm); };
+// 0:05 を 24:05 と数えて、その日の最後に並べる。t12 は画面と保存に使う元の形
+const t24 = hm => { const s = String(hm || '').padStart(5, '0'); return dawn(s) ? 24 + +s.slice(0, 2) + s.slice(2) : s; }, t12 = s => /^2[4-6]:/.test(s) ? pad(s.slice(0, 2) - 24) + s.slice(2) : s;
+// 3時をまたいで1つになっている記録は、写真の時刻で前の日と当日に分けて見せる。ひとことと金額は、記録の時刻の側に置く。保存している記録は変えない
+function halves(r) {
+  const own = dawn(hmOf(r)), at = p => r.pt && r.pt[p] && r.pt[p].slice(0, 10) === r.date ? r.pt[p].slice(11, 16) : '', side = p => at(p) ? dawn(at(p)) : own;
+  const far = r.photos.filter(p => side(p) !== own); if (!far.length || far.length === r.photos.length) return [r];
+  return [{ ...r, photos: r.photos.filter(p => side(p) === own) }, { ...r, photos: far, hm: far.map(at).sort()[0], title: '', memo: '', amount: '', part: true }];
+}
 const spot = r => (r.pid && place(r.pid)) || (r.place && places().find(p => p.ja === r.place)) || null;
 const spotName = r => { const p = spot(r); return p ? short(p.ja) : r.place || ''; };
 const line = l => l.slice().sort((a, b) => (a.date + hmOf(a) + a.at).localeCompare(b.date + hmOf(b) + b.at));

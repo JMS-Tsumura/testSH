@@ -9,11 +9,12 @@ function clock(d = new Date()) {
   const c = new Date(+d + 288e5).toISOString(); return { date: c.slice(0, 10), hm: c.slice(11, 16) };
 }
 const mins = hm => /^\d\d?:\d\d/.test(hm || '') ? hm.split(':')[0] * 60 + +hm.split(':')[1] : null;
+const mt = hm => mins(t24(hm)); // 深夜3時までは24時台から26時台として数える
 
 /* ---------- 訪問地の候補: 近い場所、直前の記録、その時刻の前後の予定 ---------- */
 // 予定に入っている場所(カードのないものも)を先に、近い順に6つ
 const planKey = x => x.place && place(x.place) ? x.place : x.title ? '=' + x.title : '';
-const nearby = (at, date = clock().date) => at ? [...new Map(plan(date).filter(x => x.at && planKey(x)[0] === '=').map(x => ['=' + x.title, Math.round(meters(at, x.at))])), ...nearest(at).map(([m, p]) => [p.id, Math.round(m)]), ...Object.entries(links()).filter(([, k]) => k.at).map(([n, k]) => ['=' + n, Math.round(meters(at, k.at))])].filter(x => x[1] <= 2000).sort((a, b) => a[1] - b[1]).slice(0, 6) : [];
+const nearby = (at, date = tnow()) => at ? [...new Map(plan(date).filter(x => x.at && planKey(x)[0] === '=').map(x => ['=' + x.title, Math.round(meters(at, x.at))])), ...nearest(at).map(([m, p]) => [p.id, Math.round(m)]), ...Object.entries(links()).filter(([, k]) => k.at).map(([n, k]) => ['=' + n, Math.round(meters(at, k.at))])].filter(x => x[1] <= 2000).sort((a, b) => a[1] - b[1]).slice(0, 6) : [];
 const spotKey = r => r.pid && place(r.pid) ? r.pid : r.place ? '=' + r.place : '';
 const keyName = v => { if (v[0] === '=') return v.slice(1); const p = v && place(v); return p ? (places().filter(q => short(q.ja) === short(p.ja)).length > 1 ? p.ja : short(p.ja)) : ''; };
 const setKey = (r, v) => { delete r.lk; Object.assign(r, v[0] === '=' ? { pid: '', place: v.slice(1) } : { pid: v, place: '' }); const k = r.place && links()[r.place]; if (k) r.lk = k; return r; };
@@ -26,12 +27,12 @@ async function setNot(date, v, on) { const l = notHere(date); if (!v || !dayOf(d
 // 住所から見積もった位置だけでは、訪問地を自動で決めない
 const guessed = id => { const p = place(id); return !!(p && posOf(p)?.est); };
 function cands(date, hm, near, skip) {
-  const o = new Map(), now = mins(hm) ?? 720;
+  const o = new Map(), now = mt(hm) ?? 720; date = tday(date, hm);
   const add = (v, why, s) => { if (!v || !keyName(v)) return; const e = o.get(v); if (!e) o.set(v, { v, why: [why], s }); else { if (e.why.length < 2 && !e.why.includes(why)) e.why.push(why); e.s = Math.min(e.s, s); } };
   for (const [id, m] of near || []) add(id, `約${Math.max(10, Math.round(m / 10) * 10)}m`, m <= 400 && !guessed(id) ? 1 + m / 1000 : 5 + m / 1e4);
-  const before = line(R.filter(r => !r.deleted && !r.ph && !r.to && r.date === date && !(skip || []).includes(r.id) && !r.id.startsWith('w_') && spotKey(r) && (mins(hmOf(r)) ?? 0) <= now)), l = before[before.length - 1];
-  if (l) add(spotKey(l), 'さきほど', now - mins(hmOf(l)) <= 90 ? 2 : 6);
-  const it = plan(date).filter(x => mins(x.time) !== null).map(x => [mins(x.time), x.place && place(x.place) ? x.place : '=' + (x.title || ''), x.time.padStart(5, '0')]).filter(x => x[1] !== '=').sort((a, b) => a[0] - b[0]);
+  const before = line(R.filter(r => !r.deleted && !r.ph && !r.to && dayR(r) === date && !(skip || []).includes(r.id) && !r.id.startsWith('w_') && spotKey(r) && (mt(hmOf(r)) ?? 0) <= now)), l = before[before.length - 1];
+  if (l) add(spotKey(l), 'さきほど', now - mt(hmOf(l)) <= 90 ? 2 : 6);
+  const it = plan(date).filter(x => mins(x.time) !== null).map(x => [mt(x.time), x.place && place(x.place) ? x.place : '=' + (x.title || ''), x.time.padStart(5, '0')]).filter(x => x[1] !== '=').sort((a, b) => a[0] - b[0]);
   const i = it.filter(x => x[0] <= now + 15).length - 1;
   it.forEach(([t, v, s], n) => { const d = Math.abs(n - i); if (n <= i ? d <= 1 : d <= 2) add(v, `予定 ${s}`, n === i && now - t <= 240 ? 3 : n > i ? 4 + d / 10 : 4.5); });
   // 同じくらい近いなら、予定にある場所を先に。「違う」と直した場所と、予定から消した場所は、その日は自動で選ばない
@@ -41,17 +42,17 @@ function cands(date, hm, near, skip) {
 }
 // 並べて見せるときは時刻順。予定にない場所は、いまの時刻のところに置く
 function byClock(l, date, hm) {
-  const now = mins(hm) ?? 720, it = plan(date).filter(x => mins(x.time) !== null);
+  const now = mt(hm) ?? 720, it = plan(tday(date, hm)).filter(x => mins(x.time) !== null);
   return l.map(c => {
-    const near = it.filter(x => (x.place && place(x.place) ? x.place : '=' + (x.title || '')) === c.v).sort((a, b) => Math.abs(mins(a.time) - now) - Math.abs(mins(b.time) - now))[0], said = c.why.map(w => /^予定 (.+)/.exec(w)).find(Boolean);
-    const tm = said ? said[1] : near ? near.time.padStart(5, '0') : ''; return { ...c, t: tm ? mins(tm) : now, why: tm && !said ? [...c.why.slice(0, 1), `予定 ${tm}`] : c.why };
+    const near = it.filter(x => (x.place && place(x.place) ? x.place : '=' + (x.title || '')) === c.v).sort((a, b) => Math.abs(mt(a.time) - now) - Math.abs(mt(b.time) - now))[0], said = c.why.map(w => /^予定 (.+)/.exec(w)).find(Boolean);
+    const tm = said ? said[1] : near ? near.time.padStart(5, '0') : ''; return { ...c, t: tm ? mt(tm) : now, why: tm && !said ? [...c.why.slice(0, 1), `予定 ${tm}`] : c.why };
   }).sort((a, b) => a.t - b.t);
 }
 const auto = l => l[0] && l[0].s <= 3 ? l[0].v : '';
 // 下の欄で選んでいる訪問地。自分で選んだものは2時間か日付が変わるまで続く
 function cur() {
   const n = clock(), l = cands(n.date, n.hm, fresh() ? nearby(S.me.at) : []);
-  if (S.pick && (S.pick.date !== n.date || Date.now() - S.pick.t > 72e5)) S.pick = null;
+  if (S.pick && (S.pick.date !== tday(n.date, n.hm) || Date.now() - S.pick.t > 72e5)) S.pick = null;
   const v = S.pick ? S.pick.v : auto(l); if (v && !l.some(x => x.v === v)) l.unshift({ v, why: ['選択中'], s: 0 });
   return { v, top: v || (l[0] ? l[0].v : ''), l: byClock(l, n.date, n.hm), ...n };
 }
@@ -93,7 +94,7 @@ async function post(o, text) {
   const c = cur(), to = S.to && liveRec(S.to), re = to || S.re && R.find(r => r.id === S.re), r = { id: myId(), kind: 'ひとこと', cat: 'その他', date: c.date, hm: c.hm, title: '', amount: '', place: '', pid: '', memo: '', photos: [], at: new Date().toISOString(), who: AU ? AU.who : '', ...o };
   if (re) { Object.assign(r, { date: re.date, hm: hmOf(re), ...(to ? { to: to.id, ...(to.priv ? { priv: true } : {}) } : { re: re.id }) }); setKey(r, spotKey(re)); }
   else if (!viewer()) { setKey(r, c.v); if (fresh()) r.near = nearby(S.me.at); }
-  await saveRec(r); if (!re) { S.end = true; if (S.rday) S.rday = r.date; } S.re = S.to = null; if (S.rec !== 'all') S.rec = 'all';
+  await saveRec(r); if (!re) { S.end = true; if (S.rday) S.rday = dayR(r); } S.re = S.to = null; if (S.rec !== 'all') S.rec = 'all';
   render(true); if (re) $(`[data-r="${r.id}"]`)?.scrollIntoView({ block: 'center' });
   toast(text, async () => { r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); }); return r;
 }
@@ -123,9 +124,9 @@ async function wsetPh(ids, ph, v) {
     await saveRec(n); made.push(n.id); // 写真がどの記録にもない時を作らないよう、新しい方を先に残す
     await saveRec({ ...b, ...(re ? { re } : {}), ...(to ? { to } : {}), photos: stay, ...pts(stay), ...(said ? {} : first(stay)), kind: r.kind === '写真' && !stay.length ? 'ひとこと' : r.kind });
   }
-  for (const r of was) { const k = spotKey(r); if (k && k !== v && !R.some(x => !x.deleted && !x.ph && x.date === r.date && spotKey(x) === k)) await setNot(r.date, k, true); await setNot(r.date, v, false); }
+  for (const r of was) { const k = spotKey(r); if (k && k !== v && !R.some(x => !x.deleted && !x.ph && dayR(x) === dayR(r) && spotKey(x) === k)) await setNot(dayR(r), k, true); await setNot(dayR(r), v, false); }
   close(); render(true); toast(`写真${ph.length}枚を${v ? `「${keyName(v)}」にしました。` : '、場所なしにしました。'}`, async () => {
-    for (const r of was) { await saveRec(r); await setNot(r.date, spotKey(r), false); }
+    for (const r of was) { await saveRec(r); await setNot(dayR(r), spotKey(r), false); }
     for (const id of made) { const r = R.find(x => x.id === id); if (r) { r.photos = []; r.deleted = Date.now(); await put('records', r); changed(); } }
     setTimeout(purge, 12000);
   });
@@ -136,9 +137,9 @@ const recKey = r => spotKey(spot(r) ? { pid: spot(r).id } : r);
 // 記録を、動いた順の訪問地にまとめる。1時間以内に同じ場所の記録がまたあれば、続きとみなす
 function visited(day) {
   const out = []; let none = 0;
-  for (const r of line(recMain().filter(r => r.date === day && !r.id.startsWith('w_') && !r.priv))) {
+  for (const r of line(recMain().filter(r => dayR(r) === day && !r.id.startsWith('w_') && !r.priv))) {
     const k = recKey(r); if (!k) { none++; continue; }
-    const t = [hmOf(r).padStart(5, '0'), ...r.photos.map(p => r.pt && r.pt[p]).filter(t => t && t.slice(0, 10) === day).map(t => t.slice(11, 16))].filter(t => mins(t) !== null).sort(); if (!t.length) continue;
+    const t = [hmOf(r), ...r.photos.map(p => r.pt && r.pt[p]).filter(t => t && tday(t.slice(0, 10), t.slice(11, 16)) === day).map(t => t.slice(11, 16))].map(t24).filter(t => mins(t) !== null).sort(); if (!t.length) continue;
     const a = t[0], z = t[t.length - 1], g = out.filter(x => x.k === k).pop();
     if (g && (g === out[out.length - 1] || mins(a) - mins(g.z) <= 60)) { if (a < g.a) g.a = a; if (z > g.z) g.z = z; g.lk ||= r.lk; } else out.push({ k, a, z, lk: r.lk });
   }
@@ -150,14 +151,14 @@ function koutei(day) {
   const now = plan(day), pool = [...now, ...plan(day, true)], used = new Set(), end = l.reduce((m, g) => g.z > m ? g.z : m, ''), rows = [];
   const same = (x, g) => { const i = info(x), p = g.k[0] !== '=' && place(g.k), t = x.place && place(x.place) ? x.place : '=' + (x.title || ''), zh = p ? p.zh : g.lk && g.lk.zh; return t === g.k || (p && !x.place && (x.title === p.ja || x.title === short(p.ja))) || (!!zh && zh === i.zh); };
   for (const g of l) {
-    const x = pool.filter(x => !used.has(x.id) && same(x, g)).sort((a, b) => !!a.off - !!b.off || Math.abs((mins(a.time) ?? 9999) - mins(g.a)) - Math.abs((mins(b.time) ?? 9999) - mins(g.a)))[0];
-    if (x) used.add(x.id); const o = x && hasTime(x) ? x.time.padStart(5, '0') : '';
-    rows.push({ t: g.a, name: x ? info(x).ja : keyName(g.k), id: x && x.id, v: g, on: true, why: !x ? '工程に足す' : x.off ? '消した予定を戻す' : o === g.a ? '予定どおり' : o ? `${o}の予定だった` : '時刻を入れる' });
+    const x = pool.filter(x => !used.has(x.id) && same(x, g)).sort((a, b) => !!a.off - !!b.off || Math.abs((mt(a.time) ?? 9999) - mins(g.a)) - Math.abs((mt(b.time) ?? 9999) - mins(g.a)))[0];
+    if (x) used.add(x.id); const o = x && hasTime(x) ? t24(x.time) : '';
+    rows.push({ t: g.a, name: x ? info(x).ja : keyName(g.k), id: x && x.id, v: g, on: true, why: !x ? '工程に足す' : x.off ? '消した予定を戻す' : o === g.a ? '予定どおり' : o ? `${t12(o)}の予定だった` : '時刻を入れる' });
   }
   // 記録のない予定: きょうの、最後の記録よりあとの予定だけは残す
-  const c = clock(); for (const x of now) if (!used.has(x.id)) { const ahead = day === c.date && hasTime(x) && !x.done && x.time.padStart(5, '0') > end; rows.push({ t: x.tk || '', name: info(x).ja, id: x.id, on: ahead, ahead, why: ahead ? 'これからの予定' : '記録なし' }); }
+  const c = tnow(); for (const x of now) if (!used.has(x.id)) { const ahead = day === c && hasTime(x) && !x.done && t24(x.time) > end; rows.push({ t: x.tk || '', name: info(x).ja, id: x.id, on: ahead, ahead, why: ahead ? 'これからの予定' : '記録なし' }); }
   rows.sort((a, b) => a.t.localeCompare(b.t)); KO = { day, rows };
-  sheet(`${md(day)}の工程を直す`, `<p>この日の記録をもとにした工程です。<b>印を付けたものだけ</b>が「今日」に残ります。</p><p class="sub">外したものは「消した予定」に移り、戻せます。写真と記録は変わりません。${none ? `場所の付いていない記録${none}件は入りません。` : ''}</p><div class="ko">${rows.map((x, i) => `<label class="chk${x.v ? '' : ' nr'}"><input type="checkbox" data-ko="${i}"${x.on ? ' checked' : ''}><b>${esc(x.t)}</b><span>${esc(x.name)}<br><span class="sub">${esc(x.why)}</span></span></label>`).join('')}</div>`, '<button class="btn save" data-a="kogo">この内容で工程を直す</button>', 'koutei');
+  sheet(`${md(day)}の工程を直す`, `<p>この日の記録をもとにした工程です。<b>印を付けたものだけ</b>が「今日」に残ります。</p><p class="sub">外したものは「消した予定」に移り、戻せます。写真と記録は変わりません。${none ? `場所の付いていない記録${none}件は入りません。` : ''}</p><div class="ko">${rows.map((x, i) => `<label class="chk${x.v ? '' : ' nr'}"><input type="checkbox" data-ko="${i}"${x.on ? ' checked' : ''}><b>${esc(t12(x.t))}</b><span>${esc(x.name)}<br><span class="sub">${esc(x.why)}</span></span></label>`).join('')}</div>`, '<button class="btn save" data-a="kogo">この内容で工程を直す</button>', 'koutei');
 }
 async function kogo() {
   if (!KO) return; const { day, rows } = KO, was = {}, add = []; KO = null;
@@ -165,9 +166,9 @@ async function kogo() {
   const all = [...plan(day), ...plan(day, true)], set = (id, o) => { const x = all.find(x => x.id === id); if (!x) return; was[id] = { ...U.edits[id], time: x.time || '', done: !!x.done, off: !!x.off }; U.edits[id] = { ...U.edits[id], ...o }; };
   let pos = last(day);
   for (const x of rows) {
-    if (x.id) { if (!x.on) { if (!all.find(y => y.id === x.id)?.off) set(x.id, { off: true }); } else if (x.v) set(x.id, { time: x.t, done: true, off: false }); else if (!x.ahead) set(x.id, { done: true }); continue; }
+    if (x.id) { if (!x.on) { if (!all.find(y => y.id === x.id)?.off) set(x.id, { off: true }); } else if (x.v) set(x.id, { time: t12(x.t), done: true, off: false }); else if (!x.ahead) set(x.id, { done: true }); continue; }
     if (!x.on) continue;
-    const k = x.v.k, lk = x.v.lk || {}; add.push({ id: uid('i'), day, pos, time: x.t, note: '', done: true, ...(k[0] === '=' ? { title: k.slice(1), zh: lk.zh || '', addr: lk.addr || '', ...(lk.at ? { at: lk.at } : {}) } : { place: k }) }); pos += 1000;
+    const k = x.v.k, lk = x.v.lk || {}; add.push({ id: uid('i'), day, pos, time: t12(x.t), note: '', done: true, ...(k[0] === '=' ? { title: k.slice(1), zh: lk.zh || '', addr: lk.addr || '', ...(lk.at ? { at: lk.at } : {}) } : { place: k }) }); pos += 1000;
   }
   U.items.push(...add); await saveU(); close(); S.tab = 'today'; S.day = day; S.ptidy = false; render();
   toast(`${md(day)}の工程を、記録に合わせました。`, async () => { Object.assign(U.edits, was); for (const x of U.items) if (add.some(a => a.id === x.id)) x.deleted = Date.now(); await saveU(); });
@@ -178,12 +179,12 @@ function wfind() {
   if ($('#wr')) $('#wr').innerHTML = l.map(p => cbtn({ v: p.id, why: [p.city + '・' + (p.type || '')] }, 'wset', false)).join('') || '<p class="sub">見つかりません。</p>';
 }
 async function wset(v) {
-  const ids = S.wids || [], was = []; if (!ids.length) { S.pick = { v, date: clock().date, t: Date.now() }; await setNot(clock().date, v, false); }
+  const ids = S.wids || [], was = []; if (!ids.length) { S.pick = { v, date: tnow(), t: Date.now() }; await setNot(tnow(), v, false); }
   if (ids.length && (S.wph || []).length) return wsetPh(ids, S.wph, v);
   const l = ids.map(liveRec).filter(Boolean); for (const r of [...l]) l.push(...replies(r).filter(x => !l.includes(x)));
   for (const r of l) { was.push({ ...r }); await saveRec(setKey({ ...r }, v)); }
-  for (const r of was) { const k = spotKey(r); if (k && k !== v && !R.some(x => !x.deleted && !x.ph && x.date === r.date && spotKey(x) === k)) await setNot(r.date, k, true); await setNot(r.date, v, false); }
-  close(); render(true); toast(v ? `「${keyName(v)}」にしました。` : '場所を外しました。写真とコメントは残っています。', was.length ? async () => { for (const r of was) { await saveRec(r); await setNot(r.date, spotKey(r), false); } } : undefined);
+  for (const r of was) { const k = spotKey(r); if (k && k !== v && !R.some(x => !x.deleted && !x.ph && dayR(x) === dayR(r) && spotKey(x) === k)) await setNot(dayR(r), k, true); await setNot(dayR(r), v, false); }
+  close(); render(true); toast(v ? `「${keyName(v)}」にしました。` : '場所を外しました。写真とコメントは残っています。', was.length ? async () => { for (const r of was) { await saveRec(r); await setNot(dayR(r), spotKey(r), false); } } : undefined);
 }
 
 /* ---------- 地図のリンクから場所を入れる。百度地図とAppleマップの「共有」の文やリンクを読む ---------- */
@@ -275,7 +276,7 @@ const credit = x => `<a class="cr" href="${esc(x.page)}">写真: ${esc(x.by)}（
 const picks = () => { const l = Object.values(PIC); return l.length ? `<div class="sec"><h2>訪問地の写真の出どころ</h2></div><div class="card">${l.map(x => `<p class="sub"><a href="${esc(x.page)}">${esc(x.t)}</a>　${esc(x.by)}　${x.lu ? `<a href="${esc(x.lu)}">${esc(x.lic)}</a>` : esc(x.lic)}</p>`).join('')}<p class="sub">Wikimedia Commonsの写真を縮小しています。</p></div>` : ''; };
 
 /* ---------- 写真へのコメント。写真とは別の記録（ph に写真の番号）にして、3人ともどの写真にも付けられるようにする ---------- */
-const recMain = () => recs().filter(r => !r.ph && !rootOf(r));
+const recMain = () => recs().filter(r => !r.ph && !rootOf(r)).flatMap(halves);
 const talks = p => R.filter(r => r.ph === p && !r.deleted).sort((a, b) => String(a.at).localeCompare(String(b.at)));
 const cutS = (t, n) => { const a = [...t.replace(/\s+/g, ' ')]; return a.length > n ? a.slice(0, n).join('') + '…' : t; };
 // 写真の高さに収まる分だけ、古い順に上から並べる。入りきらないときは古いものをまとめる
@@ -309,7 +310,7 @@ const NEW = new Set();
 const isNew = id => !!(Y && Y.nw && Y.nw[id]) || NEW.has(id);
 const holder = p => R.find(x => x.photos.includes(p) && !x.deleted);
 const unseen = () => Object.keys(Y && Y.nw || {}).map(liveRec).filter(r => r && (!r.ph || holder(r.ph)));
-const nwDay = r => (r.ph ? holder(r.ph) : rootOf(r) || r).date;
+const nwDay = r => { const h = r.ph ? holder(r.ph) : rootOf(r) || r; return dayR(r.ph ? halves(h).find(x => x.photos.includes(r.ph)) || h : h); };
 function saw(ids) { let n = 0; for (const id of ids) if (Y && Y.nw && Y.nw[id]) { delete Y.nw[id]; NEW.add(id); n++; } if (n) { saveY(); nwMarks(); } }
 const nwAttr = l => { const n = l.filter(isNew); return n.length ? ` data-nw="${n.join(' ')}"` : ''; };
 const nwEye = new IntersectionObserver(l => l.forEach(({ target: e, isIntersecting: on, intersectionRatio: q, intersectionRect: b }) => {
@@ -339,7 +340,7 @@ const gist = (r, n) => cutS(r.title || r.memo || (+r.amount ? cny(r.amount) : '�
 const quote = r => { const x = liveRec(r.to); return `<span class="rq ${x ? WC[x.who] || 'wa' : ''}">${x ? `<i>${esc(nick(x.who))}</i>「${esc(gist(x, 14))}」への返信` : `消えた${r.ph ? 'コメント' : 'ひとこと'}への返信`}</span>`; };
 // いちばん上のひとこと。相手が消えたときや、返信に写真や金額を足したときは、ふつうの記録として並べる
 const rootOf = r => { let x = r; const seen = new Set(); while (x.to && !x.photos.length && !+x.amount && !seen.has(x.id)) { seen.add(x.id); const y = liveRec(x.to); if (!y || y.ph) break; x = y; } return x === r ? null : x; };
-const replies = r => R.filter(x => x.to && !x.ph && !x.deleted && rootOf(x) === r).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+const replies = r => r.part ? [] : R.filter(x => x.to && !x.ph && !x.deleted && rootOf(x)?.id === r.id).sort((a, b) => String(a.at).localeCompare(String(b.at)));
 const evOne = r => `<div class="ev ${WC[r.who] || 'wa'}${r.id.startsWith('w_') ? ' yo' : ''}${isNew(r.id) ? ' new' : ''}" data-r="${r.id}"${nwAttr([r.id])}><button data-a="recopen" data-v="${r.id}">${r.to ? quote(r) : ''}<span class="evh"><b>${esc(r.to ? saidAt(r) : hmOf(r))}</b>${r.who ? `<i>${esc(nick(r.who))}</i>` : ''}${['ひとこと', '写真'].includes(r.kind) ? '' : `<span>${esc(r.kind)}</span>`}${r.priv ? '<span>自分だけ</span>' : ''}${isNew(r.id) ? '<em>新着</em>' : ''}</span>${r.title ? `<strong>${esc(r.title)}</strong>` : ''}${+r.amount ? `<span class="am">${cny(r.amount)}<small>約${yen(r.amount)}</small></span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}</button><button class="rpb" data-a="reply" data-v="${r.id}">返信</button></div>`;
 const ev = r => { const l = replies(r); return evOne(r) + (l.length ? `<div class="reps">${l.map(evOne).join('')}</div>` : ''); };
 const nwTile = (p, r) => nwAttr([r.id, ...talks(p).map(x => x.id)]);
@@ -367,8 +368,8 @@ function dayHead(day, l) {
 function story(l) {
   l = line(l); let out = '', day = '', i = 0; const seen = new Set(); pvl = [];
   while (i < l.length) {
-    const r = l[i]; if (r.date !== day) { day = r.date; out += dayHead(day, l.filter(x => x.date === day)); }
-    const key = x => spotKey(spot(x) ? { pid: spot(x).id } : x), home = x => x.id.startsWith('w_') && !key(x), k = key(r), p = spot(r); let j = i + 1; while (j < l.length && l[j].date === day && (home(l[j]) || (key(l[j]) === k && !home(r)))) j++;
+    const r = l[i]; if (dayR(r) !== day) { day = dayR(r); out += dayHead(day, l.filter(x => dayR(x) === day)); }
+    const key = x => spotKey(spot(x) ? { pid: spot(x).id } : x), home = x => x.id.startsWith('w_') && !key(x), k = key(r), p = spot(r); let j = i + 1; while (j < l.length && dayR(l[j]) === day && (home(l[j]) || (key(l[j]) === k && !home(r)))) j++;
     const g = l.slice(i, j), us = g.filter(x => !home(x)), a = hmOf(g[0]), z = hmOf((us.length ? us : g).slice(-1)[0]), first = p && !seen.has(day + k), x = first && pic(p); if (p) seen.add(day + k);
     const time = a === z ? a : `${a}〜${z}`, own = us.filter(canEdit).map(x => x.id).join(' ');
     const chg = own && !viewer() ? `<button class="wch" data-a="where" data-v="${own}">場所を変える</button>` : ''; out += `<section class="st">${x ? `<div class="sth"><button class="stp" data-a="place" data-v="${p.id}"><img src="${x.src}" alt="${esc(short(p.ja))}の写真"><span><small>${esc(time)}</small>${esc(short(p.ja))}</span></button>${chg}</div>${credit(x)}` : `<div class="sth">${chg}<h3><small>${esc(time)}</small>${p ? `<button data-a="place" data-v="${p.id}">${esc(short(p.ja))}</button>` : key(r)[0] === '=' && lkAt(g) ? `<button data-a="lshow" data-v="${esc(r.place)}">${esc(r.place)}</button>` : esc(r.place || (home(r) ? '日本から' : '移動中など'))}</h3></div>`}${first && (p.about || p.rec) ? `<p class="abt">${esc(p.about || p.rec.text)}</p>` : ''}${!p && lkAt(g)?.addr ? `<p class="abt" lang="zh-Hans">${esc(lkAt(g).addr)}${cpy(lkAt(g).addr)}</p>` : ''}${flow(g)}<div class="stf"><button data-a="qre" data-v="${g[g.length - 1].id}">ここにひとこと</button>${own && !viewer() ? `<button data-a="where" data-v="${own}">${k ? '場所を直す' : '場所を選ぶ'}</button>` : ''}</div></section>`; i = j;
@@ -378,7 +379,7 @@ function story(l) {
 const visits = id => { const l = line(recMain().filter(r => spot(r)?.id === id)); if (!l.length) return ''; pvl = []; return `<div class="recbox"><b>ここでの記録</b>${flow(l)}</div>`; };
 // 家で見ている人へ: 最後の記録と、次の予定
 function nowBox() {
-  const n = clock(), l = line(recMain().filter(r => !r.id.startsWith('w_'))).pop(), next = onTrip() && plan(n.date).find(x => !x.done && mins(x.time) !== null && mins(x.time) > mins(n.hm));
+  const n = clock(), l = line(recMain().filter(r => !r.id.startsWith('w_'))).pop(), ahead = (d, m) => plan(d).find(x => !x.done && mins(x.time) !== null && mt(x.time) > m), next = onTrip() && (ahead(tday(n.date, n.hm), mt(n.hm)) || (dawn(n.hm) && ahead(n.date, 0)));
   if (!l && !next) return '';
   const t = l && Date.parse(`${l.date}T${hmOf(l) || '12:00'}:00${onTrip(Date.parse(l.at)) ? '+08:00' : '+09:00'}`), g = l && Math.max(0, Math.round((Date.now() - t) / 6e4)), ago = g < 60 ? `${g}分前` : g < 1440 ? `${Math.floor(g / 60)}時間前` : `${Math.floor(g / 1440)}日前`;
   return `<section class="nowb">${l ? `<small>最後の記録　${ago}</small><b>${esc(spotName(l) || '移動中など')}</b><span>${md(l.date)} ${esc(hmOf(l))}　${esc(nick(l.who))}</span>` : ''}${next ? `<p>次の予定　<b>${esc(next.time)}　${esc(info(next).ja)}</b></p>` : ''}${onTrip() ? '<small>時刻は中国の時刻です。日本はこれより1時間進んでいます。</small>' : ''}</section>`;
@@ -387,17 +388,17 @@ VIEW.record = () => {
   const list = recMain(), seg = `<div class="seg s3">${[['all', '流れ'], ['photo', '写真'], ['money', 'お金']].map(([v, t]) => `<button data-a="rec" data-v="${v}" aria-pressed="${v === S.rec}">${t}</button>`).join('')}</div>`;
   const nwp = '<button id="nwp" data-a="nwgo" hidden></button>';
   if (S.rec === 'money') return headRow(seg) + money(recs().filter(r => !r.ph)) + nwp;
-  const l = list.filter(r => (S.rec !== 'photo' || r.photos.length) && (!S.rday || r.date === S.rday));
-  const days = chips('rday', [['', 'すべて'], ...[...new Set([...D.days.map(d => d.date), ...list.map(r => r.date)])].sort().map(d => [d, `${+d.slice(5, 7)}/${+d.slice(8)}`])], S.rday || '');
+  const l = list.filter(r => (S.rec !== 'photo' || r.photos.length) && (!S.rday || dayR(r) === S.rday));
+  const days = chips('rday', [['', 'すべて'], ...[...new Set([...D.days.map(d => d.date), ...list.map(dayR)])].sort().map(d => [d, `${+d.slice(5, 7)}/${+d.slice(8)}`])], S.rday || '');
   const top = headRow(seg + days), roll = rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '';
-  const kd = S.rday || [...new Set(list.map(r => r.date))].filter(d => dayOf(d)).sort().pop() || '', kb = S.rec === 'all' && dayOf(kd) && visited(kd).l.length ? `<div class="pad ed kob"><button class="btn go2" data-a="koutei" data-v="${kd}">${+kd.slice(5, 7)}/${+kd.slice(8)}の工程を記録に合わせる</button><p class="sub">「今日」の予定を、実際に行った場所と時刻に直します。</p></div>` : '';
+  const kd = S.rday || [...new Set(list.map(dayR))].filter(d => dayOf(d)).sort().pop() || '', kb = S.rec === 'all' && dayOf(kd) && visited(kd).l.length ? `<div class="pad ed kob"><button class="btn go2" data-a="koutei" data-v="${kd}">${+kd.slice(5, 7)}/${+kd.slice(8)}の工程を記録に合わせる</button><p class="sub">「今日」の予定を、実際に行った場所と時刻に直します。</p></div>` : '';
   const more = `<div class="pad ed"><button class="lnk" data-a="recnew">時刻や金額をくわしく入れる</button></div>${roll}${kb}${nwp}`;
-  if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + roll + ([...new Set(o.map(r => r.date))].map(d => { const g = o.filter(r => r.date === d); return dayHead(d, g) + grid(ph(g)).replace('class="tls', 'class="tls all'); }).join('') || '<p class="pad">まだ写真がありません。</p>') + nwp; }
+  if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + roll + ([...new Set(o.map(dayR))].map(d => { const g = o.filter(r => dayR(r) === d); return dayHead(d, g) + grid(ph(g)).replace('class="tls', 'class="tls all'); }).join('') || '<p class="pad">まだ写真がありません。</p>') + nwp; }
   return top + (viewer() ? nowBox() : '') + (l.some(r => r.photos.length) && !R.some(r => r.ph) ? '<p class="pad sub">写真を長押しすると、コメントを付けられます。</p>' : '') + (l.length ? story(l) : `<div class="pad"><p><b>${list.length ? 'この日の記録はまだありません。' : 'まだ記録がありません。'}</b></p><p>${viewer() ? '写真を長押しすると、コメントを付けられます。届くと、ここに時刻の順で並びます。下の欄から、ふたりにひとこと送れます。' : '下の欄に書いて「残す」を押すだけです。キーボードのマイクを押すと、話して書けます。「香水 88元」のように書くと、買い物の合計にも入ります。'}</p></div>`) + more;
 };
 function money(list) {
   const m = list.filter(r => +r.amount), sum = l => l.reduce((a, r) => a + +r.amount, 0), t = sum(m);
-  const grp = (key, name) => { const g = {}; m.forEach(r => (g[r[key] || 'その他'] ||= []).push(r)); const e = Object.entries(g).map(([k, l]) => [k, sum(l)]); key === 'date' ? e.sort((a, b) => a[0].localeCompare(b[0])) : e.sort((a, b) => b[1] - a[1]); const mx = Math.max(...e.map(x => x[1])); return `<div class="sec"><h2>${name}</h2></div><ul class="bars">${e.map(([k, v]) => `<li><span>${esc(key === 'date' ? +k.slice(5, 7) + '/' + +k.slice(8) : k)}</span><i style="width:${v / mx * 100}%"></i><span>${cny(v)}<br><span class="sub">${yen(v)}</span></span></li>`).join('')}</ul>`; };
+  const grp = (key, name) => { const g = {}; m.forEach(r => (g[(key === 'date' ? dayR(r) : r[key]) || 'その他'] ||= []).push(r)); const e = Object.entries(g).map(([k, l]) => [k, sum(l)]); key === 'date' ? e.sort((a, b) => a[0].localeCompare(b[0])) : e.sort((a, b) => b[1] - a[1]); const mx = Math.max(...e.map(x => x[1])); return `<div class="sec"><h2>${name}</h2></div><ul class="bars">${e.map(([k, v]) => `<li><span>${esc(key === 'date' ? +k.slice(5, 7) + '/' + +k.slice(8) : k)}</span><i style="width:${v / mx * 100}%"></i><span>${cny(v)}<br><span class="sub">${yen(v)}</span></span></li>`).join('')}</ul>`; };
   return m.length ? `<div class="pad"><div class="total">${cny(t)}</div><p>約${yen(t)}　<span class="sub">1元 = ${rate()}円（${esc(rateNow().date)}に確認）</span></p></div>${grp('date', '日ごと')}${grp('cat', '種類ごと')}<div class="sec"><h2>ひとつずつ</h2></div><div class="st">${line(m).map(evOne).join('')}</div>` : '<p class="pad">金額を入れた記録がまだありません。</p>';
 }
 
@@ -405,12 +406,12 @@ function money(list) {
 Object.assign(A, {
   qsend: async () => { const t = (S.q || '').trim(); if (!t) return; const x = S.to ? { memo: t, amount: '' } : qread(); qclear(); qtop(); await post(x, x.amount !== '' ? `${cny(x.amount)}を残しました。` : S.to ? '返信しました。' : '残しました。'); },
   arrive: async () => { S.to = null; const v = cur().v, l = line(recMain().filter(r => !r.id.startsWith('w_'))).pop(); if (!v) return; if (l && l.memo === '着きました' && spotKey(l) === v && Date.now() - Date.parse(l.at) < 6e5) return toast('もう残してあります。'); await post({ memo: '着きました' }, `「${keyName(v)}」に着いたと残しました。`); },
-  qpid: v => { S.pick = { v: v === cur().v ? '' : v, date: clock().date, t: Date.now() }; qtop(); },
+  qpid: v => { S.pick = { v: v === cur().v ? '' : v, date: tnow(), t: Date.now() }; qtop(); },
   qk: v => { S.qk = QK[+v]; qtop(); },
   talk: v => { pvclose(); talk(v); $('#ct')?.focus(); },
   csend: async v => { const t = val('ct'); if (!t) return; const r = R.find(x => x.photos.includes(v) && !x.deleted); if (!r) return close(); $('#ct').value = ''; await saveRec({ id: myId(), kind: 'コメント', cat: 'その他', ph: v, date: r.date, hm: hmOf(r), title: '', amount: '', place: '', pid: '', memo: t, photos: [], at: new Date().toISOString(), who: AU ? AU.who : '', ...(S.cto && liveRec(S.cto)?.ph === v ? { to: S.cto } : {}), ...(r.priv ? { priv: true } : {}) }); close(); render(true); toast('写真にコメントを付けました。'); },
   cdel: async v => { const r = R.find(x => x.id === v); if (!canEdit(r)) return; const p = r.ph; r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); if ($('#cl')) { $('#cl').innerHTML = talkList(p); cq(); } render(true); toast('コメントを消しました。', async () => { delete r.deleted; await put('records', r); changed(); if ($('#cl')) $('#cl').innerHTML = talkList(p); }); },
-  reply: v => { S.to = v || null; S.re = null; if (!v) return qtop(); close(); if (S.tab !== 'record') { S.tab = 'record'; const x = rootOf(liveRec(v)) || liveRec(v); if (S.rday) S.rday = x.date; S.rec = 'all'; render(); $(`[data-r="${v}"]`)?.scrollIntoView({ block: 'center' }); } else qtop(); $('#qt')?.focus(); },
+  reply: v => { S.to = v || null; S.re = null; if (!v) return qtop(); close(); if (S.tab !== 'record') { S.tab = 'record'; const x = rootOf(liveRec(v)) || liveRec(v); if (S.rday) S.rday = dayR(x); S.rec = 'all'; render(); $(`[data-r="${v}"]`)?.scrollIntoView({ block: 'center' }); } else qtop(); $('#qt')?.focus(); },
   nwgo: nwGo,
   creply: v => { S.cto = v || null; cq(); $('#ct')?.focus(); },
   qre: v => { S.to = null; S.re = v || null; qtop(); if (v) $('#qt')?.focus(); },
@@ -424,7 +425,7 @@ document.addEventListener('input', e => { if (e.target.id === 'qt' && !viewer() 
 document.addEventListener('mousedown', e => { if (e.target.closest('.qb') && e.target.id !== 'qt') e.preventDefault(); });
 // 書いている間は下の並びをかくし、キーボードの上にぴったり収める
 const vv = window.visualViewport, fit = () => { const all = Math.max(innerHeight, document.documentElement.clientHeight), on = document.activeElement?.id === 'qt' && !!vv && all - vv.height > 80; document.body.classList.toggle('qon', on); document.body.style.height = on ? vv.height + 'px' : ''; if (on) scrollTo(0, 0); };
-document.addEventListener('focusin', e => { if (e.target.id === 'qt') { fit(); setTimeout(() => { if (!S.re && !S.to && S.rday === clock().date) $('#main').scrollTop = 1e9; }, 350); } });
+document.addEventListener('focusin', e => { if (e.target.id === 'qt') { fit(); setTimeout(() => { if (!S.re && !S.to && S.rday === tnow()) $('#main').scrollTop = 1e9; }, 350); } });
 document.addEventListener('focusout', e => { if (e.target.id === 'qt') setTimeout(() => { fit(); refresh(); }, 60); });
 vv?.addEventListener('resize', fit);
 // 許可してあるときだけ、記録を開いたら近い場所を調べる

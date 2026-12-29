@@ -56,7 +56,7 @@ function plan(day, gone) {
   const kt = {}; l.forEach(x => { if (+x.kt && !x.off) kt[x.day] = Math.max(kt[x.day] || 0, +x.kt); });
   l = l.filter(x => { const t = kt[x.day]; if (!t || +x.kt === t) return true; if (/^s\d\w$/.test(x.id)) return false; return !(x.place && madeAt(x.id) < t); });
   // 時刻の順。時刻のない予定は、それより前に置いた予定のあとに残す
-  const at = {}; l.forEach(x => { const m = at[x.day] || ''; x.tk = hasTime(x) ? x.time.padStart(5, '0') : m; if (x.tk > m) at[x.day] = x.tk; });
+  const at = {}; l.forEach(x => { const m = at[x.day] || ''; x.tk = hasTime(x) ? t24(x.time) : m; if (x.tk > m) at[x.day] = x.tk; });
   if (gone) l = l.filter(x => x.off);
   return l.sort((a, b) => a.day.localeCompare(b.day) || a.tk.localeCompare(b.tk));
 }
@@ -548,7 +548,7 @@ function openRec(id) {
 const b64 = buf => new Promise((ok, ng) => { const f = new FileReader(); f.onload = () => ok(f.result.split(',')[1]); f.onerror = () => ng(f.error); f.readAsDataURL(new Blob([buf])); });
 let outFile;
 async function makeExport(day) {
-  const list = recs().filter(r => !day || r.date === day), parts = [JSON.stringify({ app: 'tabimado', v: 1, kind: 'records', made: new Date().toISOString(), rate: rateNow(), records: list }).slice(0, -1), ',"photos":['];
+  const list = recs().filter(r => !day || dayR(r) === day), parts = [JSON.stringify({ app: 'tabimado', v: 1, kind: 'records', made: new Date().toISOString(), rate: rateNow(), records: list }).slice(0, -1), ',"photos":['];
   let n = 0;
   for (const r of list) for (const id of r.photos) { const p = await get('photos', id); if (p) parts.push((n++ ? ',' : '') + JSON.stringify({ id, data: await b64(p.data) })); }
   parts.push(']}');
@@ -624,10 +624,10 @@ const A = {
   unfilter: () => { S.pday = S.show = ''; M = null; render(); },
   locate, mall: () => { mapAll($('#map')); mapDraw(); }, mnear: () => { mapNear($('#map')); mapDraw(); }, mzoom: v => { mapZoom(+v); mapDraw(); },
   here: async v => { if (!navigator.geolocation) return toast('このiPhoneでは現在地を使えません。'); toast('現在地を調べています。'); let q; try { q = await ask({ enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 }); } catch (e) { return toast('現在地が分かりませんでした。位置情報の許可を確かめてください。'); } const old = U.ats[v]; U.ats[v] = [+q.coords.latitude.toFixed(5), +q.coords.longitude.toFixed(5)]; await saveU(); toast(`いまいる所を位置にしました。誤差は約${Math.round(q.coords.accuracy)}mです。`, () => { if (old) U.ats[v] = old; else delete U.ats[v]; return saveU(); }); },
-  tab: v => { if (S.tab === 'record' && v !== 'record') NEW.clear(); S.tab = v; if (v !== 'places') stopWatch(); else if (S.me) startWatch(); if (v === 'record') { const t = clock().date; if (S.rday === null || S.rseen !== t) { S.rday = dayOf(t) || recs().some(r => r.date === t) ? t : ''; S.rseen = t; } if (S.rday === t) S.end = true; here1(); } if (v === 'today' && dayOf(today())) S.day = today(); render(); },
+  tab: v => { if (S.tab === 'record' && v !== 'record') NEW.clear(); S.tab = v; if (v !== 'places') stopWatch(); else if (S.me) startWatch(); if (v === 'record') { const t = tnow(); if (S.rday === null || S.rseen !== t) { S.rday = dayOf(t) || recs().some(r => dayR(r) === t) ? t : ''; S.rseen = t; } if (S.rday === t) S.end = true; here1(); } if (v === 'today' && dayOf(today())) S.day = today(); render(); },
   day: v => { S.day = v; render(); },
   city: v => { S.city = v; M = null; render(true); }, type: v => { S.type = v; M = null; render(true); }, pday: v => { S.pday = v; render(true); },
-  wcat: v => { S.wcat = v; S.word = null; render(); }, word: v => { S.word = v; render(); }, rec: v => { S.rec = v; render(); }, rday: v => { S.rday = v; S.end = v === clock().date; render(); },
+  wcat: v => { S.wcat = v; S.word = null; render(); }, word: v => { S.word = v; render(); }, rec: v => { S.rec = v; render(); }, rday: v => { S.rday = v; S.end = v === tnow(); render(); },
   close: async () => { if (sheetName === 'form' && !F.isNew) noDraft(); else if (sheetName === 'form') { readForm(); if (F.title || F.memo || F.photos.length || F.amount !== '') toast('書きかけは残してあります。もう一度開くと続きから書けます。'); else noDraft(); } close(); render(true); },
   item: openItem, place: openPlace,
   go: v => { const x = info(plan().find(i => i.id === v)); sheet('ここへ行く', `<h3>${esc(x.ja)}</h3><p lang="zh-Hans">${esc(dest(x))}</p>${goBtns(x)}<p class="sub" style="margin-top:14px">地図が開かないときや、違う場所が出たときは、住所を運転手や駅員に見せてください。</p>`, `<button class="btn" data-a="addr" data-v="${v}">住所を見せる</button>`); },
@@ -677,7 +677,11 @@ const A = {
     if (r.priv) for (const p of r.photos) if (Y.up[p]) { delete Y.up[p]; Y.delp = [...(Y.delp || []), p]; } if (!r.priv) Y.delp = (Y.delp || []).filter(p => !r.photos.includes(p));
     if (old) for (const p of old.photos) if (!r.photos.includes(p)) gone(p);
     try { await saveRec(r); } catch (e) { return fail(e); }
-    F = null; noDraft(); close(); S.tab = 'record'; if (S.rday) S.rday = r.date; if (S.rec === 'photo' && !r.photos.length) S.rec = 'all'; render(); toast('保存しました。');
+    // 直した記録が、画面の同じ高さに見えるまま戻す。見えない所にあるときだけ、そこまで動かす
+    const spotEl = () => r.photos.map(p => document.querySelector(`#main .tl[data-v="${p}"]`)).find(Boolean) || document.querySelector(`#main [data-r="${r.id}"]`), stay = S.tab === 'record', was = stay && old && old.date === r.date && old.hm === r.hm ? spotEl()?.getBoundingClientRect().top : undefined;
+    F = null; noDraft(); close(); S.tab = 'record'; if (S.rday) S.rday = dayR(r); if (S.rec === 'photo' && !r.photos.length) S.rec = 'all'; render(stay);
+    const e = spotEl(), m = $('#main'); if (e) { if (was !== undefined) m.scrollTop += e.getBoundingClientRect().top - was; const b = e.getBoundingClientRect(), v = m.getBoundingClientRect(); if (b.bottom < v.top + 60 || b.top > v.bottom - 60) e.scrollIntoView({ block: 'center' }); }
+    toast('保存しました。');
   },
   recopen: openRec,
   recedit: v => canEdit(R.find(r => r.id === v)) && openForm(JSON.parse(JSON.stringify(R.find(r => r.id === v)))),
@@ -690,7 +694,7 @@ const A = {
   bkdel: async v => { const b = U.bookings.find(x => x.id === v); b.deleted = true; await saveU(); close(); render(true); toast('予約を消しました。', () => { delete b.deleted; return saveU(); }); },
   rate: () => sheet('レートを書き換える', field('rjpy', '1元は何円ですか', rate(), 'inputmode="decimal"'), '<button class="btn save" data-a="ratesave">保存する</button>'),
   ratesave: async () => { const n = num(val('rjpy')); if (!n) return toast('数字を入れてください。'); U.rate = { jpy: n, date: today() }; await saveU(); close(); render(true); },
-  exp: () => { const ds = [...new Set(recs().map(r => r.date))].sort(); if (!ds.length) return toast('書き出す記録がまだありません。'); sheet('記録を書き出す', `<p>写真が多いときは、1日ずつ書き出すとファイルが小さくなります。</p>${pick('eday', '書き出す日', [['', 'すべての日'], ...ds.map(d => [d, md(d)])], '')}`, '<button class="btn save" data-a="expmake">ファイルを作る</button>'); },
+  exp: () => { const ds = [...new Set(recs().map(dayR))].sort(); if (!ds.length) return toast('書き出す記録がまだありません。'); sheet('記録を書き出す', `<p>写真が多いときは、1日ずつ書き出すとファイルが小さくなります。</p>${pick('eday', '書き出す日', [['', 'すべての日'], ...ds.map(d => [d, md(d)])], '')}`, '<button class="btn save" data-a="expmake">ファイルを作る</button>'); },
   expmake: async (v, b) => { b.disabled = true; b.textContent = '作っています'; try { offer(await makeExport(val('eday'))); } catch (e) { console.error(e); close(); toast('作れませんでした。1日ずつ書き出してください。'); } },
   exp2: () => offer({ file: new File([JSON.stringify({ app: 'tabimado', v: 1, kind: 'plan', items: U.items, places: U.places, bookings: U.bookings, edits: U.edits, notes: U.notes, days: U.days, pnotes: U.pnotes, ats: U.ats })], 'tabi-yotei.json', { type: 'application/json' }), text: '予定と予約（予約番号とメモを含みます。もう1台のiPhoneにだけ渡してください）' }),
   share, update: () => { S.updating = true; S.reg.waiting?.postMessage('update'); }
