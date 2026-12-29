@@ -18,7 +18,11 @@ const openDB = () => new Promise((ok, ng) => {
   r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('records', { keyPath: 'id' }); d.createObjectStore('photos', { keyPath: 'id' }); d.createObjectStore('kv'); };
   r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error);
 });
-const tx = (store, mode, fn) => new Promise((ok, ng) => {
+// iPhoneはアプリを裏に回すと保存場所とのつながりを切ることがある。切れていたら1回だけつなぎ直す
+let dbre = null;
+const reopen = () => dbre ||= openDB().then(d => { db = d; }).finally(() => { dbre = null; });
+const tx = (store, mode, fn) => tx1(store, mode, fn).catch(e => { if (!e || !['InvalidStateError', 'UnknownError', 'AbortError'].includes(e.name) || !/connection|clos|lost|server/i.test(e.message || '')) throw e; return reopen().then(() => tx1(store, mode, fn)); });
+const tx1 = (store, mode, fn) => new Promise((ok, ng) => {
   const t = db.transaction(store, mode); const q = fn(t.objectStore(store));
   t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => ng(t.error || new Error('保存できませんでした'));
 });
@@ -128,7 +132,7 @@ function render(keep) {
   // 書きかけの欄は作り直さない。音声入力の途中でも切れない
   const qw = 'record' + viewer(); if (S.tab === 'record' && $('#qt') && S.qw === qw) qtop(); else { $('#foot').innerHTML = (FOOT[S.tab] || (() => ''))(d); if (S.tab === 'record') { S.qw = qw; qtop(); qgrow(); } }
   $('#nav').innerHTML = TABS.map(([k, l]) => `<button data-a="tab" data-v="${k}"${k === S.tab ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('');
-  m.scrollTop = S.end || low ? 1e9 : keep ? y : 0; S.end = false; m.classList.toggle('fix', S.tab === 'places' && S.view === 'map'); fillPhotos(); mapInit(); document.body.classList.toggle('viewer', viewer()); if (S.tab === 'record' && rollN() && !prepared) prepare().catch(() => {});
+  m.scrollTop = S.end || low ? 1e9 : keep ? y : 0; S.end = false; m.classList.toggle('fix', S.tab === 'places' && S.view === 'map'); fillPhotos(); mapInit(); shipBar(); document.body.classList.toggle('viewer', viewer()); if (S.tab === 'record' && rollN() && !prepared) prepare().catch(() => {});
 }
 
 const VIEW = {
@@ -700,7 +704,7 @@ const A = {
   tidy: () => { S.tidy = !S.tidy; render(true); },
   recnew: () => { let d; try { d = JSON.parse(localStorage.getItem('tabimado-draft')); } catch (e) {} openForm(d && d.isNew ? d : null); },
   kind: v => { readForm(); F.kind = v; if (v === '買った') F.cat = '買い物'; if (v === '食べた') F.cat = '食事'; draft(); form(); },
-  roll, rolled, pvopen, pvclose, syncnow: () => sync().then(ok => toast(ok ? '合わせました。' : syncText())),
+  roll, rolled, pvopen, pvclose, syncnow: () => { ON = null; return sync().then(ok => toast(ok ? '合わせました。' : syncText())); },
   syncoff: async () => { Y.off = !Y.off; await saveY(); render(true); if (!Y.off) sync(); },
   login: () => sheet('ログイン', `<p>はじめの1回だけです。自分の名前を選び、Supabaseで決めたパスワードを入れます。</p>${pick('lwho', 'だれが使うiPhoneですか', WHO, AU && WHO.find(w => w[1] === nick(AU.who))?.[0] || 'honnin')}${field('lpass', 'パスワード', '', 'type="password" autocomplete="current-password"')}<p id="lerr" class="lerr" role="alert"></p>`, '<button class="btn save" data-a="logingo">ログインする</button>', 'login'),
   logingo: async (v, b) => { b.disabled = true; b.textContent = '確かめています'; let e; try { e = await login(val('lwho'), $('#lpass').value); } catch (x) { console.warn(x); e = 'つながりませんでした。電波のある所でもう一度押してください。'; } if (e) { if ($('#lerr')) $('#lerr').textContent = e; b.disabled = false; b.textContent = 'ログインする'; return; } close(); if (viewer()) A.tab('record'); else render(); toast('ログインしました。送り合っています。'); await sync(); render(true); },
