@@ -370,7 +370,7 @@ const legLine = (l, i) => { const t = leg(l, i); return t ? `<p class="leg">${es
 let DM = null;
 function dmap() {
   const d = dayOf(S.day), l = plan(d.date); DM = l;
-  sheet(`${md(d.date)}の地図`, `<canvas id="dmap" role="img" aria-label="この日の順番の地図"></canvas><p class="sub">線は順番を示すもので、実際の道ではありません。地図の端の印は、その向きの離れた場所です。</p><p><b>行き先を押すと、百度地図で歩く道順が開きます。</b></p><ol class="dl">${l.map((x, i) => { const n = info(x), u = baiduWalk(n, itemAt(x)), c = `<span class="n">${i + 1}</span><span>${esc(x.time || '')}</span><b>${esc(n.ja)}</b>`; return `<li>${legLine(l, i)}${u ? `<a class="dli" href="${esc(u)}" aria-label="${esc(n.ja)}まで、百度地図で歩く道順を開く">${c}<em>百度で歩く</em></a>` : `<div class="dli">${c}</div>`}</li>`; }).join('')}</ol><p class="sub">移動の時間は、めやすです。© OpenStreetMap contributors</p>`, '', 'dmap');
+  sheet(`${md(d.date)}の地図`, `<canvas id="dmap" role="img" aria-label="この日の順番の地図"></canvas><p class="sub">線は順番を示すもので、実際の道ではありません。近い場所は、矢印が見えるように少し離して描いています。地図の端の印は、その向きの離れた場所です。</p><p><b>行き先を押すと、百度地図で歩く道順が開きます。</b></p><ol class="dl">${l.map((x, i) => { const n = info(x), u = baiduWalk(n, itemAt(x)), c = `<span class="n">${i + 1}</span><span>${esc(x.time || '')}</span><b>${esc(n.ja)}</b>`; return `<li>${legLine(l, i)}${u ? `<a class="dli" href="${esc(u)}" aria-label="${esc(n.ja)}まで、百度地図で歩く道順を開く">${c}<em>百度で歩く</em></a>` : `<div class="dli">${c}</div>`}</li>`; }).join('')}</ol><p class="sub">移動の時間は、めやすです。© OpenStreetMap contributors</p>`, '', 'dmap');
   dmapDraw();
 }
 function dmapDraw() {
@@ -379,7 +379,7 @@ function dmapDraw() {
   // 同じ場所の予定は1つの印にまとめる
   const pins = [], ord = []; DM.forEach((x, i) => { const at = itemAt(x); if (!at) return; let p = pins.find(p => meters(p.at, at) < 60); if (!p) pins.push(p = { at, no: [], name: (marks().find(m => posOf(m) && meters(posOf(m).at, at) < 150)?.ja || info(x).ja).replace(/（.*?）/g, '') }); p.no.push(i + 1); if (ord[ord.length - 1] !== p) ord.push(p); });
   // 同じ場所に何度か寄るときは、丸を横に伸ばして番号が全部入るようにする
-  const R = 15, NF = '700 15px "Hiragino Sans","Noto Sans JP",sans-serif'; g.font = NF; for (const p of pins) { p.t = p.no.join('・'); p.h = p.no.length > 1 ? g.measureText(p.t).width / 2 + 9 : R; }
+  const R = 13, NF = '700 14px "Hiragino Sans","Noto Sans JP",sans-serif'; g.font = NF; for (const p of pins) { p.t = p.no.join('・'); p.h = p.no.length > 1 ? g.measureText(p.t).width / 2 + 7 : R; }
   if (!pins.length) return;
   // 離れた場所は外して、まとまっている所を大きく出す
   const span = l => Math.max(...l.map(a => Math.max(...l.map(b => meters(a.at, b.at))))); let core = pins.slice();
@@ -389,19 +389,55 @@ function dmapDraw() {
   const line = l => { g.beginPath(); for (let i = 0; i < l.length; i += 2) g[i ? 'lineTo' : 'moveTo'](X(l[i + 1]), Y(l[i])); g.stroke(); };
   g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#b9dcea'; for (const v of D.map.water) { g.lineWidth = Math.max(2, v.w * ppm); v.l.forEach(line); }
   for (const pass of [0, 1]) for (const v of D.map.roads) { g.strokeStyle = pass ? '#ffffff' : '#c9d2cc'; g.lineWidth = Math.max(pass ? 1 : 2, Math.min(9, 14 * ppm) + (pass ? 0 : 2)); v.l.forEach(line); }
-  const lim = (v, z, q = 24) => Math.min(z - q, Math.max(q, v));
+  const lim = (v, z, q = 36) => Math.min(z - q, Math.max(q, v));
   for (const p of pins) { p.rx = X(p.at[1]); p.ry = Y(p.at[0]); p.x = lim(p.rx, w, p.h + 9); p.y = lim(p.ry, h); p.out = Math.hypot(p.x - p.rx, p.y - p.ry) > 4; }
-  for (let n = 0; n < 80; n++) for (const p of pins) for (const q of pins) { if (p === q) continue; const dx = q.x - p.x, dy = q.y - p.y, ox = p.h + q.h + 6 - Math.abs(dx), oy = 2 * R + 6 - Math.abs(dy); if (ox <= 0 || oy <= 0) continue; const f = (dx || 1) > 0 ? 1 : -1, e = (dy || 1) > 0 ? 1 : -1; if (ox < oy) { p.x = lim(p.x - f * ox / 2, w, p.h + 9); q.x = lim(q.x + f * ox / 2, w, q.h + 9); } else { p.y = lim(p.y - e * oy / 2, h); q.y = lim(q.y + e * oy / 2, h); } }
+  // 続けて行く2か所は、間に矢印が入るだけ離す
+  const legs = ord.slice(1).map((q, i) => [ord[i], q]).filter(([p, q]) => meters(p.at, q.at) <= 4e4), near2 = (p, q) => legs.some(l => l.includes(p) && l.includes(q));
+  // 本当の向きのまま少しずつ離すので、上下や左右は入れ替わらない
+  for (let n = 0; n < 400; n++) {
+    let hit = false;
+    for (const p of pins) for (const q of pins) {
+      if (pins.indexOf(p) >= pins.indexOf(q)) continue; const gap = near2(p, q) ? 22 : 9;
+      if (p.h + q.h + gap - Math.abs(q.x - p.x) <= 0 || 2 * R + gap - Math.abs(q.y - p.y) <= 0) continue; hit = true;
+      let ux = q.rx - p.rx, uy = q.ry - p.ry; const L = Math.hypot(ux, uy); if (L < 1) { ux = 0; uy = 1; } else { ux /= L; uy /= L; }
+      p.x = lim(p.x - ux, w, p.h + 9); p.y = lim(p.y - uy, h); q.x = lim(q.x + ux, w, q.h + 9); q.y = lim(q.y + uy, h);
+    }
+    if (!hit) break;
+  }
   const box = pins.map(p => [p.x - p.h - 3, p.y - R - 3, 2 * p.h + 6, 2 * R + 6]), free = (x, y, a, b) => !(x < 3 || y < 3 || x + a > w - 3 || y + b > h - 3 || box.some(q => x < q[0] + q[2] && x + a > q[0] && y < q[1] + q[3] && y + b > q[1]));
   const text = (s, x, y, col, font) => { g.font = font; g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.95)'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
-  for (let i = 1; i < ord.length; i++) { if (meters(ord[i - 1].at, ord[i].at) > 4e4) continue; const p = ord[i - 1], q = ord[i], z = Math.atan2(q.y - p.y, q.x - p.x), ex = (p.x + q.x) / 2, ey = (p.y + q.y) / 2; g.setLineDash([7, 6]); g.lineWidth = 3; g.strokeStyle = '#1c4fa0'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); g.setLineDash([]); g.fillStyle = '#1c4fa0'; g.beginPath(); g.moveTo(ex + Math.cos(z) * 8, ey + Math.sin(z) * 8); g.lineTo(ex + Math.cos(z + 2.5) * 8, ey + Math.sin(z + 2.5) * 8); g.lineTo(ex + Math.cos(z - 2.5) * 8, ey + Math.sin(z - 2.5) * 8); g.fill(); }
+  // 線は丸のふちから次の丸のふちまで。ほかの丸や前の線と重なるときは、少し曲げてよける
+  const inPin = (p, x, y, e) => Math.hypot(Math.max(0, Math.abs(x - p.x) - (p.h - R)), y - p.y) < R + e, ways = [];
+  for (const [p, q] of legs) {
+    const L = Math.hypot(q.x - p.x, q.y - p.y) || 1, nx = -(q.y - p.y) / L, ny = (q.x - p.x) / L; let best = null;
+    for (const b of [0, 14, -14, 28, -28, 44, -44, 64, -64, 90, -90, 120, -120]) {
+      if (Math.abs(b) > L) continue; const cx = (p.x + q.x) / 2 + nx * b, cy = (p.y + q.y) / 2 + ny * b, n = Math.ceil(L / 2) + 8; let l = [];
+      for (let i = 0; i <= n; i++) { const t = i / n, o = 1 - t; l.push([o * o * p.x + 2 * o * t * cx + t * t * q.x, o * o * p.y + 2 * o * t * cy + t * t * q.y]); }
+      l = l.filter(([x, y]) => !inPin(p, x, y, 3) && !inPin(q, x, y, 3)); if (l.length < 2) continue;
+      let cost = Math.abs(b) * .25; for (const [x, y] of l) { if (x < 4 || y < 4 || x > w - 4 || y > h - 4) cost += 5; if (pins.some(o => o !== p && o !== q && inPin(o, x, y, 5))) cost += 6; if (ways.some(v => v.some(z => Math.hypot(z[0] - x, z[1] - y) < 6))) cost += 1; }
+      if (!best || cost < best[0]) best = [cost, l];
+    }
+    if (best) ways.push(best[1]);
+  }
+  const path = (l, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); l.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); };
+  for (const l of ways) { path(l, 'rgba(255,255,255,.9)', 6); path(l.slice(0, -2), '#1c4fa0', 2.5); }
+  // 矢じりは丸の上に最後に描く。次の丸のふちに1つ、長い線には途中にも1つ
+  const head = (l, i, z) => { const [x, y] = l[i], [u, v] = l[Math.max(0, i - 5)], a = Math.atan2(y - v, x - u), at = (k, t) => [x + Math.cos(a + t) * k, y + Math.sin(a + t) * k]; g.beginPath(); g.moveTo(x, y); g.lineTo(...at(z, 2.68)); g.lineTo(...at(z, -2.68)); g.closePath(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#1c4fa0'; g.fill(); };
+  for (const l of ways) {
+    // 途中の矢じりは、ほかの線や丸からいちばん離れた所に置く
+    if (l.length > 60) { const far = i => Math.min(40, ...ways.filter(v => v !== l).flatMap(v => v.map(z => Math.hypot(z[0] - l[i][0], z[1] - l[i][1]))), ...pins.map(p => Math.hypot(p.x - l[i][0], p.y - l[i][1]) - p.h)); let b = -99; for (let i = Math.round(l.length * .3); i < l.length * .7; i += 3) { const f = far(i) - Math.abs(i / l.length - .5) * 20; if (f > b) { b = f; l.mid = i; } } }
+    for (const i of [l.length - 1, l.mid]) if (i) box.push([l[i][0] - 8, l[i][1] - 8, 16, 16]);
+  }
   g.textBaseline = 'middle';
-  for (const p of pins) { g.font = '700 13px ' + F; const s = p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name, m = g.measureText(s).width, at = [[p.x - m / 2, p.y + R + 11], [p.x - m / 2, p.y - R - 11], [p.x + p.h + 6, p.y], [p.x - p.h - 6 - m, p.y], [Math.max(4, Math.min(w - m - 4, p.x - m / 2)), p.y + R + 11], [Math.max(4, Math.min(w - m - 4, p.x - m / 2)), p.y - R - 11]].find(q => free(q[0], q[1] - 8, m, 16)); if (at) { box.push([at[0], at[1] - 8, m, 16]); text(s, at[0], at[1], '#10231f', '700 13px ' + F); } }
+  // 端の丸は名前を置ける所が少ないので先に置く。端の三角にも重ねない
+  for (const p of pins) if (p.out) { const x = p.rx - p.x, y = p.ry - p.y; box.push(Math.abs(x) > Math.abs(y) ? [p.x + Math.sign(x) * (p.h + 4) - 5, p.y - 6, 10, 12] : [p.x - 6, p.y + Math.sign(y) * (R + 4) - 5, 12, 10]); }
+  for (const p of pins.slice().sort((p, q) => !!q.out - !!p.out || (p.out ? Math.min(p.x, w - p.x) - Math.min(q.x, w - q.x) : 0))) { g.font = '700 13px ' + F; const s = p.name.length > 12 ? p.name.slice(0, 11) + '…' : p.name, m = g.measureText(s).width, at = [[p.x - m / 2, p.y + R + 11], [p.x - m / 2, p.y - R - 11], [p.x + p.h + 6, p.y], [p.x - p.h - 6 - m, p.y], [Math.max(4, Math.min(w - m - 4, p.x - m / 2)), p.y + R + 11], [Math.max(4, Math.min(w - m - 4, p.x - m / 2)), p.y - R - 11], [p.x - p.h, p.y + R + 11], [p.x + p.h - m, p.y + R + 11], [p.x - p.h, p.y - R - 11], [p.x + p.h - m, p.y - R - 11]].filter(q => free(q[0], q[1] - 8, m, 16)).map((q, i) => [ways.reduce((a, l) => a + l.filter(([x, y]) => x > q[0] - 2 && x < q[0] + m + 2 && Math.abs(y - q[1]) < 9).length, 0) + i, q]).sort((a, b) => a[0] - b[0])[0]?.[1]; if (at) { box.push([at[0], at[1] - 8, m, 16]); text(s, at[0], at[1], '#10231f', '700 13px ' + F); } }
   for (const s of D.map.st) { const x = X(s.at[1]), y = Y(s.at[0]); if (x < 0 || y < 0 || x > w || y > h) continue; g.fillStyle = '#6b5b95'; if (free(x - 4, y - 4, 8, 8)) g.fillRect(x - 3, y - 3, 6, 6); const n = s.n + '駅'; g.font = '500 11px ' + F; const m = g.measureText(n).width; if (free(x + 6, y - 7, m, 14)) { box.push([x + 6, y - 7, m, 14]); text(n, x + 6, y, '#5a4a86', '500 11px ' + F); } }
   for (const p of pins) {
     if (p.out) { const z = Math.atan2(p.ry - p.y, p.rx - p.x), ux = Math.abs(Math.cos(z)) > .7 ? Math.sign(Math.cos(z)) : 0, uy = ux ? 0 : Math.sign(Math.sin(z)), ax = p.x + ux * (p.h + 7), ay = p.y + uy * (R + 7); g.fillStyle = d.color; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax - ux * 9 + uy * 8, ay - uy * 9 + ux * 8); g.lineTo(ax - ux * 9 - uy * 8, ay - uy * 9 - ux * 8); g.fill(); }
-    g.beginPath(); g.arc(p.x - p.h + R, p.y, R, Math.PI / 2, Math.PI * 1.5); g.arc(p.x + p.h - R, p.y, R, -Math.PI / 2, Math.PI / 2); g.closePath(); g.fillStyle = d.color; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke(); g.font = NF; g.fillStyle = d.ink; g.textAlign = 'center'; g.fillText(p.t, p.x, p.y + .5); g.textAlign = 'left';
+    g.beginPath(); g.arc(p.x - p.h + R, p.y, R, Math.PI / 2, Math.PI * 1.5); g.arc(p.x + p.h - R, p.y, R, -Math.PI / 2, Math.PI / 2); g.closePath(); g.globalAlpha = .8; g.fillStyle = d.color; g.fill(); g.globalAlpha = 1; g.lineWidth = 1.5; g.strokeStyle = d.color; g.stroke(); g.font = NF; g.textAlign = 'center'; g.lineWidth = 3; g.strokeText(p.t, p.x, p.y + .5); g.fillStyle = d.ink; g.fillText(p.t, p.x, p.y + .5); g.textAlign = 'left';
   }
+  for (const l of ways) { if (l.mid) head(l, l.mid, 10); head(l, l.length - 1, 11); }
 }
 
 /* ---------- 天気と為替。電波があるときだけ取り、最後に取れた値を残す ---------- */
