@@ -94,9 +94,11 @@ const mapFind = x => `https://maps.apple.com/search?query=${enc([x.zh || x.addr,
 const cityOf = x => /苏州/.test(dest(x)) ? '苏州' : '上海';
 // 百度地図（アプリが入っているときだけ開く）。番地まで分かるときは住所、なければ店の名前で探す
 const baiduGo = x => `baidumap://map/direction?origin=${enc('我的位置')}&destination=${enc(x.addr || x.zh)}&region=${enc(cityOf(x))}&mode=transit&src=ios.tabimado.web`;
+// 歩く道順。番地があれば住所、なければ位置、位置もなければ名前で渡す
+const baiduWalk = (x, at) => { const to = at && !/\d/.test(x.addr || '') ? enc(`name:${x.zh || x.ja}|latlng:${at[0]},${at[1]}`) + '&coord_type=wgs84' : enc(x.addr || x.zh || ''); return to && `baidumap://map/direction?origin=${enc('我的位置')}&destination=${to}&region=${enc(cityOf(x))}&mode=walking&src=ios.tabimado.web`; };
 const baiduFind = x => `baidumap://map/place/search?query=${enc(x.zh || x.addr)}&region=${enc(cityOf(x))}&src=ios.tabimado.web`;
 const amap = p => p && p.lng ? `https://uri.amap.com/marker?position=${p.lng},${p.lat}&name=${enc(p.zh)}&coordinate=wgs84&callnative=1` : '';
-const goBtns = x => `<div class="stack"><b>Appleマップ</b><div class="two"><a class="btn go" href="${esc(mapGo(x, 'transit'))}">電車で行く</a><a class="btn go" href="${esc(mapGo(x, 'walking'))}">歩いて行く</a></div><div class="two"><a class="btn go2" href="${esc(mapGo(x, 'driving'))}">車で行く</a><a class="btn go2" href="${esc(mapFind(x))}">地図で見る</a></div><b>百度地図</b><div class="two"><a class="btn go2" href="${esc(baiduGo(x))}">行き方を見る</a><a class="btn go2" href="${esc(baiduFind(x))}">名前で探す</a></div>${amap(x.p) ? `<a class="btn go2" href="${esc(amap(x.p))}">高徳地図で開く（予備）</a>` : ''}<button class="btn" data-a="copy" data-v="${esc(x.zh || x.addr)}">中国語の名前をコピー</button></div>`;
+const goBtns = x => `<div class="stack"><b>Appleマップ</b><div class="two"><a class="btn go" href="${esc(mapGo(x, 'transit'))}">電車で行く</a><a class="btn go" href="${esc(mapGo(x, 'walking'))}">歩いて行く</a></div><div class="two"><a class="btn go2" href="${esc(mapGo(x, 'driving'))}">車で行く</a><a class="btn go2" href="${esc(mapFind(x))}">地図で見る</a></div><b>百度地図</b><div class="two"><a class="btn go2" href="${esc(baiduWalk(x, x.p && posOf(x.p)?.at))}">歩いて行く</a><a class="btn go2" href="${esc(baiduGo(x))}">電車で行く</a></div><a class="btn go2" href="${esc(baiduFind(x))}">名前で探す</a>${amap(x.p) ? `<a class="btn go2" href="${esc(amap(x.p))}">高徳地図で開く（予備）</a>` : ''}<button class="btn" data-a="copy" data-v="${esc(x.zh || x.addr)}">中国語の名前をコピー</button></div>`;
 
 /* ---------- 画面 ---------- */
 const ICON = {
@@ -368,7 +370,7 @@ const legLine = (l, i) => { const t = leg(l, i); return t ? `<p class="leg">${es
 let DM = null;
 function dmap() {
   const d = dayOf(S.day), l = plan(d.date); DM = l;
-  sheet(`${md(d.date)}の地図`, `<canvas id="dmap" role="img" aria-label="この日の順番の地図"></canvas><p class="sub">線は順番を示すもので、実際の道ではありません。地図の端の印は、その向きの離れた場所です。</p><ol class="dl">${l.map((x, i) => `<li>${legLine(l, i)}<div class="dli"><span class="n">${i + 1}</span><span>${esc(x.time || '')}</span><b>${esc(info(x).ja)}</b></div></li>`).join('')}</ol><p class="sub">移動の時間は、めやすです。© OpenStreetMap contributors</p>`, '', 'dmap');
+  sheet(`${md(d.date)}の地図`, `<canvas id="dmap" role="img" aria-label="この日の順番の地図"></canvas><p class="sub">線は順番を示すもので、実際の道ではありません。地図の端の印は、その向きの離れた場所です。</p><p><b>行き先を押すと、百度地図で歩く道順が開きます。</b></p><ol class="dl">${l.map((x, i) => { const n = info(x), u = baiduWalk(n, itemAt(x)), c = `<span class="n">${i + 1}</span><span>${esc(x.time || '')}</span><b>${esc(n.ja)}</b>`; return `<li>${legLine(l, i)}${u ? `<a class="dli" href="${esc(u)}" aria-label="${esc(n.ja)}まで、百度地図で歩く道順を開く">${c}<em>百度で歩く</em></a>` : `<div class="dli">${c}</div>`}</li>`; }).join('')}</ol><p class="sub">移動の時間は、めやすです。© OpenStreetMap contributors</p>`, '', 'dmap');
   dmapDraw();
 }
 function dmapDraw() {
