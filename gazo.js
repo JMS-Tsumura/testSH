@@ -154,16 +154,19 @@ Object.assign(A, { gazou, gpaste, gsave, chk, chkok, chkdel, ghow: v => { const 
 document.addEventListener('input', e => { const t = e.target; if (G && sheetName === 'gazo' && t.dataset.gf) { const [i, k] = t.dataset.gf.split(' '); G.items[+i][k] = t.value; const m = document.querySelector(`[data-gm="${i}"]`); if (m) m.textContent = gmap(G.items[+i]); } });
 document.addEventListener('change', e => { if (pastable() && e.target.id === 'gzf' && e.target.files.length) { const f = [...e.target.files]; e.target.value = ''; takeIn(f); } });
 
+const inTrip = d => D.days.some(x => x.date === d);
+// 旅から何か月も離れた日付は読み違いとみて、日にちが同じ旅の日を探す（1/30 は 12/30）。旅の前後の本当の支払いには使わない
+const tripDay = d => { if (!inTrip(d) && Math.abs(Date.parse(d) - Date.parse(D.days[0].date)) < 60 * 864e5) return ''; const l = D.days.filter(x => x.date.slice(8) === String(d).slice(8)); return inTrip(d) ? d : l.length === 1 ? l[0].date : ''; };
 /* ---------- 支払い一覧の画面（支付宝、微信支付）から、支出を足す。画像はこのiPhoneの中だけで読み、残さない ---------- */
 let PY = null; // { items: [{ date, hm, amt, title, cat, key, in, dup, cut, ... }], busy }
 const pyBg = a => { const h = new Uint32Array(256); for (let i = 0; i < a.length; i += 16) h[a[i + 1]]++; let m = 128; for (let i = 128; i < 256; i++) if (h[i] > h[m]) m = i; return m; };
-// 右はしの金額を1字ずつに分ける。桁の数と、3と5の区別は形から決める
+// 右はしの金額を1字ずつに分ける。5は左上に縦の線が続く。桁の数と、3と5の区別は形から決める
 function pyGlyph(c, y0, y1) {
   const x0 = Math.round(c.width * .5), W = Math.round(c.width * .985) - x0, H = y1 - y0, d = c.getContext('2d').getImageData(x0, y0, W, H).data, bg = pyBg(d); let mn = 255; for (let i = 0; i < d.length; i += 4) mn = Math.min(mn, d[i + 1]);
   const ink = (x, y) => d[(y * W + x) * 4 + 1] < (bg + mn) / 2, run = []; let on = -1;
   for (let x = 0; x <= W; x++) { let k = false; if (x < W) for (let y = 0; y < H && !k; y++) k = ink(x, y); if (k && on < 0) on = x; if (!k && on >= 0) { run.push([on, x]); on = -1; } }
   const g = []; for (const q of run.reverse()) { if (g.length && g[0][0] - q[1] > H * .4) break; let a = H, b = 0; for (let y = 0; y < H; y++) for (let x = q[0]; x < q[1]; x++) if (ink(x, y)) { a = Math.min(a, y); b = Math.max(b, y + 1); break; } g.unshift([q[0], q[1], a, b]); }
-  const tall = Math.max(...g.map(q => q[3] - q[2])), dg = [], pt = g.map(([a, b, t, u]) => { if (u - t > tall * .7) { let l = 0, r = 0; for (let y = t + Math.round((u - t) * .2); y < t + (u - t) * .4; y++) for (let x = a; x < b; x++) if (ink(x, y)) x < (a + b) / 2 ? l++ : r++; dg.push(l > r ? '5' : '3'); return 'd'; } return t > Math.min(...g.map(q => q[2])) + tall * .6 ? '.' : (b - a) > (u - t) * 1.3 ? '-' : '+'; }).join('');
+  const tall = Math.max(...g.map(q => q[3] - q[2])), dg = [], pt = g.map(([a, b, t, u]) => { if (u - t > tall * .7) { let l = 0, r = 0; for (let y = t + Math.round((u - t) * .15); y < t + (u - t) * .42; y++) { r++; for (let x = a; x < a + (b - a) * .33; x++) if (ink(x, y)) { l++; break; } } dg.push(l > r * .75 ? '5' : l < r * .4 ? '3' : '?'); return 'd'; } return t > Math.min(...g.map(q => q[2])) + tall * .6 ? '.' : (b - a) > (u - t) * 1.3 ? '-' : '+'; }).join('');
   return { pt, dg, x0: x0 + (g[0] ? g[0][0] : 0), x1: x0 + (g.length ? g[g.length - 1][1] : 0), bg };
 }
 function pyCut(c, x, y, w, h, k, hi, lo, hide) {
@@ -176,7 +179,7 @@ const most = l => { const n = {}; let b = ''; for (const x of l) if (x) { n[x] =
 // 桁の数が合う読みだけを使い、1桁ずつ多数決にする
 function pyAmount(rd, g) {
   const n = g.dg.length, m = /^([-+]?)(?:d|\.)*\.dd$/.exec(g.pt), c = rd.map(t => { let d = t.replace(/\D/g, ''); while (d.length > n && /35|53/.test(d)) d = d.replace(/35|53/, '3'); return d; }).filter(d => d.length === n); if (!m || n < 3 || !c.length) return null;
-  let bad = c.length < 2, v = ''; for (let i = 0; i < n; i++) { let [x, k] = most(c.map(d => d[i])); if (x === '3' || x === '5') x = g.dg[i]; else if (k * 3 < c.length * 2) bad = true; v += x; }
+  let bad = c.length < 2, v = ''; for (let i = 0; i < n; i++) { let [x, k] = most(c.map(d => d[i])); if (x === '3' || x === '5') { if (g.dg[i] === '?') bad = true; else x = g.dg[i]; } else if (k * 3 < c.length * 2) bad = true; v += x; }
   return { amt: +v / 100, plus: m[1] === '+', bad };
 }
 const PYCAT = [['交通', /滴滴|出行|地铁|公交|巴士|铁路|12306|打车|出租|高德|哈啰|单车|航空|机场|交通/], ['入場', /园管理|管理处|文物|博物|美术馆|景区|门票|公园|园林|游船|剧院|影城|电影|文化休闲/], ['食事', /餐|饭|面馆|面点|面包|馄饨|食|茶|咖|咖啡|蟹|团|饼|奶|酒吧|汤|粥|小吃|生煎|小笼|火锅|烘焙|蛋糕|甜|烤|肉|鱼|饮|菜/], ['宿', /酒店|宾馆|民宿/], ['買い物', /超市|便利|商店|百货|服|鞋|药|市场|花|文具|手作|书|全家|罗森|购/]];
@@ -185,7 +188,7 @@ function pyText(L, base) { // 1件分の行から、店の名前、種類、日�
   let k = -1, m = null; const back = n => { const d = new Date(base + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
   for (let i = l.length - 1; i > 0 && k < 0; i--) { m = /([01]?\d|2[0-3])\s*[:：]?\s*([0-5]\d)$/.exec(l[i].replace(/[^\d:：]+$/, '')); if (m && l[i].length < 22 && !/[a-z]{3}/i.test(l[i].replace(/today|yesterday/i, ''))) k = i; }
   if (k > 0) {
-    o.hm = m[1].padStart(2, '0') + ':' + m[2]; const h = l[k].slice(0, l[k].replace(/[^\d:：]+$/, '').length - m[0].length).trim(), d = /(?:(20\d\d)\D)?\s*(1[0-2]|0?[1-9])\s*[\/月.\-1l|]\s*([0-3]\d|[1-9])\s*日?\s*$/.exec(h);
+    o.hm = m[1].padStart(2, '0') + ':' + m[2]; const h = l[k].slice(0, l[k].replace(/[^\d:：]+$/, '').length - m[0].length).trim(), d = /(?:^|\D)(?:(20\d\d)\s*[年\/.\-]\s*)?(1[0-2]|0?[1-9])\s*(?:[1l|]?[\/月.\-][1l|]?|[1l|])\s*(3[01]|[12]\d|0?[1-9])\s*日?\s*$/.exec(h); // 斜線が「1/」と2字に読まれることがある（121/30）。月の前に数字が残る読みは使わない
     if (/前天/.test(h)) { o.date = back(2); o.rel = true; } else if (/昨|yesterday/i.test(h)) { o.date = back(1); o.rel = true; } else if (d) { const y = d[1] || base.slice(0, 4), q = `${y}-${d[2].padStart(2, '0')}-${d[3].padStart(2, '0')}`; o.date = !isNaN(Date.parse(q)) && +d[3] < 32 ? (!d[1] && q > base ? `${y - 1}${q.slice(4)}` : q) : ''; } else if (/今|today/i.test(h) || h.length < 4 && !/\d/.test(h)) { o.date = base; o.rel = true; if (!/今|today/i.test(h)) o.guess = true; }
   }
   const body = k > 0 ? l.slice(0, k) : l; let t = body[0] || '';
@@ -211,6 +214,12 @@ async function pyScan(c, w, base, add) {
   }
   return n;
 }
+// 一覧は新しい順に並ぶ。旅の日付でないものや、上下と順番が合わないものは、上下の日付から直して知らせる
+function pyDates(l) {
+  const warn = x => { if (!x.bad.includes('日付と時刻')) x.bad.push('日付と時刻'); };
+  for (const x of l) if (!inTrip(x.date)) { x.was = x.date; x.date = tripDay(x.date) || x.date; if (x.date !== x.was || !x.date) warn(x); }
+  const at = x => x.date + x.hm; l.forEach((x, i) => { const a = l[i - 1], b = l[i + 1], ok = d => (!a?.date || d + x.hm <= at(a)) && (!b?.date || d + x.hm >= at(b)); if (x.date && ok(x.date)) return; warn(x); const c = D.days.map(d => d.date).filter(d => (a?.date || b?.date) && ok(d)); if (c.length === 1) x.date = c[0]; else if (!x.date && a?.date && a.date === b?.date) x.date = a.date; });
+}
 // 店の名前か、同じ場所の記録にはさまれているかで、訪問地を決める。どちらでもなければ店の名前のまま
 function pySpot(x) {
   if (x.cat === '交通') return ''; const t = flat(x.title); let b = '', bs = 0;
@@ -218,18 +227,19 @@ function pySpot(x) {
   if (b) return b; const l = line(recMain().filter(r => r.date === x.date && !r.id.startsWith('w_') && !r.pay)), q = l.filter(r => hmOf(r) <= x.hm).pop(), n = l.find(r => hmOf(r) >= x.hm); if (q && n && spotKey(q) && spotKey(q) === spotKey(n)) return spotKey(q);
   return /收钱码|转账|^给|\*\*/.test(x.title) || !x.title ? '' : '=' + x.title;
 }
+const byHand = r => !r.pay || r.pay !== pyKey({ date: r.date, hm: hmOf(r), amt: r.amount }); // 手で入れたか、入れたあとで直した記録
 const pyKey = x => `${x.date}T${x.hm}|${(+x.amt).toFixed(2)}`, pyT = (d, hm) => Date.parse(`${d}T${hm || '12:00'}:00Z`) / 6e4;
 // 登録ずみかどうか。前に画像から入れた分は時刻と金額で、手で入れた分は同じ日の同じ金額で見分ける。1つの記録は1件にだけ当てる
 function pyMatch() {
   const used = new Set(), l = recs().filter(r => +r.amount && !r.ph), I = PY.items; I.forEach(x => { x.dup = null; x.twin = false; });
   const same = new Set(); for (const x of I) { const k = pyKey(x) + x.title; if (x.amt && x.hm && I.some(y => y !== x && y.img !== x.img && same.has(y) && pyKey(y) === pyKey(x))) x.twin = true; else same.add(x); }
   for (const x of I) { const r = !x.twin && l.find(r => r.pay === pyKey(x) && !used.has(r.id)); if (r) { x.dup = r; used.add(r.id); } }
-  for (const [x, r] of I.filter(x => !x.twin && !x.dup && x.date && +x.amt).flatMap(x => l.filter(r => !r.pay && r.date === x.date && Math.abs(r.amount - x.amt) < .005).map(r => [x, r])).sort((a, b) => Math.abs(pyT(a[1].date, hmOf(a[1])) - pyT(a[0].date, a[0].hm)) - Math.abs(pyT(b[1].date, hmOf(b[1])) - pyT(b[0].date, b[0].hm)))) if (!x.dup && !used.has(r.id)) { x.dup = r; used.add(r.id); }
+  for (const [x, r] of I.filter(x => !x.twin && !x.dup && x.date && +x.amt).flatMap(x => l.filter(r => (byHand(r) || !inTrip(r.date)) && (tripDay(r.date) || r.date) === x.date && Math.abs(r.amount - x.amt) < .005).map(r => [x, r])).sort((a, b) => Math.abs(pyT(a[1].date, hmOf(a[1])) - pyT(a[0].date, a[0].hm)) - Math.abs(pyT(b[1].date, hmOf(b[1])) - pyT(b[0].date, b[0].hm)))) if (!x.dup && !used.has(r.id)) { x.dup = r; used.add(r.id); }
   const near1 = (r, x) => Math.abs(pyT(r.date, hmOf(r)) - pyT(x.date, x.hm));
-  for (const x of I) { x.like = !x.dup && !x.twin && x.date && +x.amt ? l.find(r => !r.pay && !used.has(r.id) && r.date === x.date && Math.abs(r.amount - x.amt) <= 1 && near1(r, x) <= 60 && !I.some(y => y !== x && !y.dup && y.date === x.date && Math.abs(r.amount - y.amt) <= 1 && near1(r, y) < near1(r, x))) : null; if (!x.set) x.in = !(x.dup || x.twin || x.back || !(+x.amt) || !x.date || !x.hm); }
+  for (const x of I) { x.like = !x.dup && !x.twin && x.date && +x.amt ? l.find(r => (byHand(r) || hmOf(r) === x.hm) && !used.has(r.id) && r.date === x.date && Math.abs(r.amount - x.amt) <= 1 && near1(r, x) <= 60 && !I.some(y => y !== x && !y.dup && y.date === x.date && Math.abs(r.amount - y.amt) <= 1 && near1(r, y) < near1(r, x))) : null; x.old = !!x.like && !byHand(x.like); if (!x.set) x.in = !(x.dup || x.old || x.twin || x.back || !(+x.amt) || !inTrip(x.date) || !x.hm); }
 }
 const pyLine = x => `<b>${+x.amt ? cny(x.amt) : '金額なし'}</b>　${x.date ? `${+x.date.slice(5, 7)}/${+x.date.slice(8)}` : '日付なし'} ${esc(x.hm)}　${esc(x.cat)}<br>${esc(x.title === '滴滴出行' ? 'DiDi（配車）' : x.title)}`;
-const pyOne = (x, i) => `<div class="card tcard pyc" data-pi="${i}"><img class="crop" src="${x.cut}" alt="画像のこの支払いの部分">${x.dup ? `<p><span class="tag ok">登録ずみのようです</span> ${esc(hmOf(x.dup))} ${esc(x.dup.title || x.dup.memo.slice(0, 20) || spotName(x.dup) || x.dup.kind)} ${cny(x.dup.amount)}</p>` : x.twin ? '<p><span class="tag ok">ほかの画像と同じ支払いです</span></p>' : ''}${x.back ? '<p class="lerr">入金か返金のようなので、外してあります。</p>' : ''}${x.like ? `<p class="lerr">近い記録があります: ${esc(hmOf(x.like))} ${esc(x.like.title || x.like.memo.slice(0, 20) || spotName(x.like))} ${cny(x.like.amount)}</p>` : ''}${x.bad.length ? `<p class="lerr">${x.bad.join('と')}が読みにくい画像です。見比べてください。</p>` : ''}<p class="pyl" data-pl="${i}">${pyLine(x)}</p><details${x.bad.length || !(+x.amt) || !x.date || !x.hm ? ' open' : ''}><summary>直す</summary><div class="two"><label class="f">金額（元）<input data-pf="${i} amt" inputmode="decimal" value="${esc(x.amt)}"></label><label class="f">種類<select data-pf="${i} cat">${CATS.map(v => `<option${v === x.cat ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div><label class="f">名前<input data-pf="${i} title" value="${esc(x.title)}"></label><div class="two"><label class="f">日付<input type="date" data-pf="${i} date" value="${x.date}"></label><label class="f">時刻<input type="time" data-pf="${i} hm" value="${x.hm}"></label></div></details><div class="seg s3 gh py2">${[[1, '入れる'], [0, '入れない']].map(([v, t]) => `<button data-a="pyin" data-v="${i} ${v}" aria-pressed="${!!v === x.in}">${t}</button>`).join('')}</div></div>`;
+const pyOne = (x, i) => `<div class="card tcard pyc" data-pi="${i}"><img class="crop" src="${x.cut}" alt="画像のこの支払いの部分">${x.dup ? `<p><span class="tag ok">登録ずみのようです</span> ${esc(hmOf(x.dup))} ${esc(x.dup.title || x.dup.memo.slice(0, 20) || spotName(x.dup) || x.dup.kind)} ${cny(x.dup.amount)}</p>` : x.twin ? '<p><span class="tag ok">ほかの画像と同じ支払いです</span></p>' : ''}${x.back ? '<p class="lerr">入金か返金のようなので、外してあります。</p>' : ''}${x.date && !inTrip(x.date) ? '<p class="lerr">旅の日付ではないので、外してあります。</p>' : ''}${x.like ? `<p class="lerr">近い記録があります: ${esc(hmOf(x.like))} ${esc(x.like.title || x.like.memo.slice(0, 20) || spotName(x.like))} ${cny(x.like.amount)}${x.old ? '。前に読み違えて入れた分のようなので、外してあります。「お金」の一覧でその記録を開き、金額を直してください。' : ''}</p>` : ''}${x.bad.length ? `<p class="lerr">${x.bad.join('と')}が読みにくい画像です。見比べてください。</p>` : ''}<p class="pyl" data-pl="${i}">${pyLine(x)}</p><details${x.bad.length || !(+x.amt) || !x.date || !x.hm ? ' open' : ''}><summary>直す</summary><div class="two"><label class="f">金額（元）<input data-pf="${i} amt" inputmode="decimal" value="${esc(x.amt)}"></label><label class="f">種類<select data-pf="${i} cat">${CATS.map(v => `<option${v === x.cat ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div><label class="f">名前<input data-pf="${i} title" value="${esc(x.title)}"></label><div class="two"><label class="f">日付<input type="date" data-pf="${i} date" value="${x.date}"></label><label class="f">時刻<input type="time" data-pf="${i} hm" value="${x.hm}"></label></div></details><div class="seg s3 gh py2">${[[1, '入れる'], [0, '入れない']].map(([v, t]) => `<button data-a="pyin" data-v="${i} ${v}" aria-pressed="${!!v === x.in}">${t}</button>`).join('')}</div></div>`;
 function pyDraw() {
   const e = $('#gc'); if (!e || !PY) return; pyMatch(); const o = PY.items.map((x, i) => [x, i]), low = ([x]) => (x.dup || x.twin) && !x.set, a = o.filter(x => !low(x)), b = o.filter(low), rel = o.filter(([x]) => x.rel && !x.sure);
   const was = e.querySelector('details')?.open; e.innerHTML = (rel.length ? `<label class="f">「今日」と出ている画面を撮った日<input type="date" id="pybase" value="${PY.base}"></label>` : '') + a.map(x => pyOne(...x)).join('') + (b.length ? `<details${was ? ' open' : ''}><summary>登録ずみのもの ${b.length}件（入れません）</summary>${b.map(x => pyOne(...x)).join('')}</details>` : ''); pyCount();
@@ -247,6 +257,7 @@ async function pyread(files) {
     try {
       const [base, sure] = await pyBase(f), c = await toCanvas(f); eyeW ||= yomiOpen(); eyeW.catch(() => { eyeW = null; }); const w = await limit(eyeW, 90000);
       const n = await pyScan(c, w, sure ? base : me.base, x => { if (PY !== me) return; Object.assign(x, { img, sure }); me.items.push(x); say1(`${no}枚目を読んでいます。${me.items.filter(y => y.img === img).length}件見つかりました。`); });
+      if (PY === me) pyDates(me.items.filter(x => x.img === img));
       if (!n) msg.push(`${no}枚目から支払いを見つけられませんでした。一覧の画面か確かめてください。`);
     } catch (e) { console.warn(e); msg.push(e.say || `${no}枚目を読み取れませんでした。`); if (!e.say) yomiShut(); }
     if (PY === me && sheetName === 'pay') pyDraw();
@@ -263,7 +274,17 @@ async function pysave() {
     toast(`${add.length}件、${cny(add.reduce((a, r) => a + r.amount, 0))}を足しました。`, async () => { for (const r of add) { const y = R.find(q => q.id === r.id); if (y) { y.deleted = Date.now(); await put('records', y); } } changed(); setTimeout(purge, 12000); });
   } finally { saving = false; if (PY) pyCount(); }
 }
-Object.assign(A, { payin, pysave, pyin: v => { const [i, n] = v.split(' '), x = PY.items[+i]; x.in = !!+n; x.set = true; const e = document.querySelector(`#gc [data-pi="${i}"]`); if (e) e.outerHTML = pyOne(x, +i); pyCount(); } });
+// すでに入った記録で、旅の日付でないもの（版30hの読み違い）。押して直す
+const oddPays = () => viewer() ? [] : recs().filter(r => r.pay && !inTrip(r.date) && tripDay(r.date));
+const oddBar = () => { const n = oddPays().length; return n ? `<div class="pad ed" style="margin-top:12px"><button class="btn chkb" data-a="odd">日付がおかしい支払いが${n}件あります。直す</button></div>` : ''; };
+function odd() {
+  const l = oddPays(); if (!l.length) return close();
+  sheet('支払いの日付を直す', `<p>画像の読み違いで、旅の日付でなくなっている記録です。</p>${l.map(r => { const d = tripDay(r.date), t = recs().find(q => q !== r && !q.ph && q.date === d && Math.abs(q.amount - r.amount) < .005 && +q.amount); return `<div class="card tcard"><p><b style="font-size:20px">${cny(r.amount)}</b>　${esc(r.title)}<br>いまの日付: ${r.date.replace(/-/g, '/')} ${esc(hmOf(r))}</p>${t ? `<p class="lerr">${md(d)}に同じ金額の記録があります: ${esc(hmOf(t))} ${esc(t.title || t.memo.slice(0, 20) || spotName(t))}。同じ支払いなら「この記録を消す」を押してください。</p>` : ''}<div class="stack"><button class="btn save" data-a="oddfix" data-v="${r.id}">${+d.slice(5, 7)}/${+d.slice(8)} ${esc(hmOf(r))}に直す</button><button class="btn" data-a="recedit" data-v="${r.id}">ほかの日付にする</button>${t ? `<button class="btn" data-a="odddel" data-v="${r.id}">この記録を消す</button>` : ''}</div></div>`; }).join('')}`, '', 'odd');
+}
+const oddDone = (msg, was) => { render(true); oddPays().length ? odd() : close(); toast(msg, async () => { await saveRec(was); render(true); }); };
+async function oddfix(v) { const r = R.find(x => x.id === v); if (!r) return; const was = { ...r }, n = { ...r, date: tripDay(r.date) }; n.pay = pyKey({ date: n.date, hm: hmOf(n), amt: n.amount }); if (n.place && n.place === n.title) setKey(n, pySpot({ ...n, hm: hmOf(n) })); await saveRec(n); oddDone(`${md(n.date)}に直しました。`, was); }
+async function odddel(v) { const r = R.find(x => x.id === v); if (!r) return; const was = { ...r }; r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); oddDone('記録を消しました。', was); }
+Object.assign(A, { odd, oddfix, odddel, payin, pysave, pyin: v => { const [i, n] = v.split(' '), x = PY.items[+i]; x.in = !!+n; x.set = true; const e = document.querySelector(`#gc [data-pi="${i}"]`); if (e) e.outerHTML = pyOne(x, +i); pyCount(); } });
 document.addEventListener('input', e => { const t = e.target; if (!PY || sheetName !== 'pay' || !t.dataset.pf) return; const [i, k] = t.dataset.pf.split(' '), x = PY.items[+i]; x[k] = t.value; if (k === 'amt') x.amt = num(t.value); const l = document.querySelector(`#gc [data-pl="${i}"]`); if (l) l.innerHTML = pyLine(x); if (!PY.busy) pyMatch(); pyCount(); });
 // 日付や金額を直したら、登録ずみかどうかも見直す
 document.addEventListener('change', e => { const t = e.target; if (!PY || sheetName !== 'pay') return; if (t.id === 'pybase' && t.value) { const n = Math.round((Date.parse(t.value) - Date.parse(PY.base)) / 864e5); PY.base = t.value; for (const x of PY.items) if (x.rel && !x.sure && x.date) x.date = new Date(Date.parse(x.date) + n * 864e5).toISOString().slice(0, 10); pyDraw(); } else if (/ (date|amt|hm)$/.test(t.dataset.pf || '') && !PY.busy) setTimeout(() => { if (PY && !$('#gc')?.contains(document.activeElement)) pyDraw(); }, 50); });

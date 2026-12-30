@@ -409,14 +409,14 @@ function nowBox() {
 VIEW.record = () => {
   const list = recMain(), seg = `<div class="seg s3">${[['all', '流れ'], ['photo', '写真'], ['money', 'お金']].map(([v, t]) => `<button data-a="rec" data-v="${v}" aria-pressed="${v === S.rec}">${t}</button>`).join('')}</div>`;
   const nwp = '<button id="nwp" data-a="nwgo" hidden></button>';
-  if (S.rec === 'money') return headRow(seg) + '<div class="pad ed" style="margin-top:12px"><button class="btn go2" data-a="payin">支払いの画面から足す</button><p class="sub">支付宝と微信支付の一覧の画像から、まだ登録していない支出だけを足します。</p></div>' + money(recs().filter(r => !r.ph)) + nwp;
+  if (S.rec === 'money') return headRow(seg) + oddBar() + '<div class="pad ed" style="margin-top:12px"><button class="btn go2" data-a="payin">支払いの画面から足す</button><p class="sub">支付宝と微信支付の一覧の画像から、まだ登録していない支出だけを足します。</p></div>' + money(recs().filter(r => !r.ph)) + nwp;
   const l = list.filter(r => (S.rec !== 'photo' || r.photos.length) && (!S.rday || dayR(r) === S.rday));
   const days = chips('rday', [['', 'すべて'], ...[...new Set([...D.days.map(d => d.date), ...list.map(dayR)])].sort().map(d => [d, `${+d.slice(5, 7)}/${+d.slice(8)}`])], S.rday || '');
   const top = headRow(seg + days), roll = rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '';
   const kd = S.rday || [...new Set(list.map(dayR))].filter(d => dayOf(d)).sort().pop() || '', kb = S.rec === 'all' && dayOf(kd) && visited(kd).l.length ? `<div class="pad ed kob"><button class="btn go2" data-a="koutei" data-v="${kd}">${+kd.slice(5, 7)}/${+kd.slice(8)}の工程を記録に合わせる</button><p class="sub">「今日」の予定を、実際に行った場所と時刻に直します。</p></div>` : '';
   const more = `<div class="pad ed"><button class="lnk" data-a="recnew">時刻や金額をくわしく入れる</button></div>${roll}${kb}${nwp}`;
   if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + roll + ([...new Set(o.map(dayR))].map(d => { const g = o.filter(r => dayR(r) === d); return dayHead(d, g) + `<div class="pad">${pile(ph(g))}</div>`; }).join('') || '<p class="pad">まだ写真がありません。</p>') + nwp; }
-  return top + (viewer() ? nowBox() : '') + (l.some(r => r.photos.length) && !R.some(r => r.ph) ? '<p class="pad sub">写真を長押しすると、コメントを付けられます。</p>' : '') + (l.length ? story(l) : `<div class="pad"><p><b>${list.length ? 'この日の記録はまだありません。' : 'まだ記録がありません。'}</b></p><p>${viewer() ? '写真を長押しすると、コメントを付けられます。届くと、ここに時刻の順で並びます。下の欄から、ふたりにひとこと送れます。' : '下の欄に書いて「残す」を押すだけです。キーボードのマイクを押すと、話して書けます。「香水 88元」のように書くと、買い物の合計にも入ります。'}</p></div>`) + more;
+  return top + oddBar() + (viewer() ? nowBox() : '') + (l.some(r => r.photos.length) && !R.some(r => r.ph) ? '<p class="pad sub">写真を長押しすると、コメントを付けられます。</p>' : '') + (l.length ? story(l) : `<div class="pad"><p><b>${list.length ? 'この日の記録はまだありません。' : 'まだ記録がありません。'}</b></p><p>${viewer() ? '写真を長押しすると、コメントを付けられます。届くと、ここに時刻の順で並びます。下の欄から、ふたりにひとこと送れます。' : '下の欄に書いて「残す」を押すだけです。キーボードのマイクを押すと、話して書けます。「香水 88元」のように書くと、買い物の合計にも入ります。'}</p></div>`) + more;
 };
 function money(list) {
   const m = list.filter(r => +r.amount), sum = l => l.reduce((a, r) => a + +r.amount, 0), t = sum(m);
