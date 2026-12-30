@@ -542,7 +542,7 @@ function toast(text, undo, label = '元に戻す') {
   clearTimeout(tt);
   $('#toast').innerHTML = `<div><span>${esc(text)}</span>${undo ? `<button>${label}</button>` : ''}</div>`;
   if (undo) $('#toast button').onclick = async () => { $('#toast').innerHTML = ''; await undo(); render(true); };
-  tt = setTimeout(() => $('#toast').innerHTML = '', undo ? 9000 : 4000);
+  tt = setTimeout(() => $('#toast').innerHTML = '', !undo ? 4000 : label === '順番を見る' ? 6000 : 9000);
 }
 const field = (id, label, v = '', attr = '') => `<label class="f">${label}<input id="${id}" value="${esc(v)}" ${attr}></label>`;
 const area = (id, label, v = '') => `<label class="f">${label}<textarea id="${id}">${esc(v)}</textarea></label>`;
@@ -590,7 +590,7 @@ function openItem(id) {
   const x = plan().find(i => i.id === id); if (!x) return close();
   const n = info(x);
   sheet(n.ja, `${honWide(honOf(x))}<p>${md(x.day)}　${esc(x.time || '時刻なし')}</p>${x.note ? `<p>${esc(x.note)}</p>` : ''}${n.zh || n.addr ? `<p lang="zh-Hans" style="font-size:19px;margin-top:8px">${esc(n.zh)}<br>${esc(n.addr)}${cpy(n.addr)}</p><div class="stack"><button class="btn" data-a="addr" data-v="${id}">住所を見せる</button></div>${goBtns(n)}` : ''}${n.p ? `<div class="stack"><button class="btn" data-a="place" data-v="${n.p.id}">行き先のカードを見る</button></div>` : ''}
-<div class="sec" style="padding-inline:0"><h2>予定を変える</h2></div><div class="stack ed" style="margin:0 0 14px"><button class="btn" data-a="itemdel" data-v="${id}">行かなかった（予定から消す）</button><p class="sub">写真と記録は消えません。</p></div>${hasTime(x) ? '<p class="sub">時刻の順に並びます。順番を変えるときは、時刻を変えてください。</p>' : `<div class="two"><button class="btn" data-a="up" data-v="${id}">上へ</button><button class="btn" data-a="down" data-v="${id}">下へ</button></div>`}${pick('iday', '日', dayOpts(), x.day)}${field('itime', '時刻', /^\d\d?:\d\d$/.test(x.time || '') ? x.time.padStart(5, '0') : '', 'type="time"')}<div class="stack"><button class="btn" data-a="itemsave" data-v="${id}">日と時刻を変える</button></div>`,
+<div class="sec" style="padding-inline:0"><h2>予定を変える</h2></div><div class="stack ed" style="margin:0 0 14px"><button class="btn" data-a="itemdel" data-v="${id}">行かなかった（予定から消す）</button><p class="sub">写真と記録は消えません。</p></div>${hasTime(x) ? '<p class="sub">時刻の順に並びます。順番を変えるときは、時刻を変えてください。</p>' : `<div id="ord" class="ed">${ordBox(id)}</div>`}${pick('iday', '日', dayOpts(), x.day)}${field('itime', '時刻', /^\d\d?:\d\d$/.test(x.time || '') ? x.time.padStart(5, '0') : '', 'type="time"')}<div class="stack"><button class="btn" data-a="itemsave" data-v="${id}">日と時刻を変える</button></div>`,
     `<button class="btn save" data-a="done" data-v="${id}">${x.done ? '済みを取り消す' : '済みにする'}</button>`, '', 'item|' + id);
 }
 function openPlace(id) {
@@ -714,13 +714,23 @@ const voice = () => { try { return speechSynthesis.getVoices().find(v => /^zh[-_
 if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => { if (D && S.tab === 'words') render(true); });
 
 /* ---------- 操作 ---------- */
+// その日のどこに入っているかを、前後の予定の名前で言う
+function spotIn(id) {
+  const x = plan().find(i => i.id === id); if (!x) return '';
+  const l = plan(x.day), i = l.findIndex(y => y.id === id), n = y => `「${short(info(y).ja)}」`, a = l[i - 1], b = l[i + 1];
+  return a ? `${n(a)}の次` : b ? `いちばん上、${n(b)}の前` : 'この日のはじめの予定';
+}
+function ordBox(id) {
+  const x = plan().find(i => i.id === id), l = plan(x.day), i = l.findIndex(y => y.id === id), b = l[i + 1];
+  return `<p class="ordt" role="status" aria-live="polite">いまは <b>${esc(spotIn(id))}</b>${i && b ? `、「${esc(short(info(b).ja))}」の前` : i ? '（いちばん下）' : ''}</p><div class="two"><button class="btn" data-a="up" data-v="${id}"${i ? '' : ' disabled'}>↑ 上へ</button><button class="btn" data-a="down" data-v="${id}"${b ? '' : ' disabled'}>↓ 下へ</button></div><ol class="ord">${l.map((y, k) => `<li${y.id === id ? ' class="me" aria-current="true"' : ''}><span>${k + 1}</span><time>${esc(hasTime(y) ? y.time : '')}</time><b>${esc(short(info(y).ja))}</b>${y.id === id ? '<em>これ</em>' : y.done ? '<small>済み</small>' : ''}</li>`).join('')}</ol>`;
+}
 async function move(id, dir) {
   const x = plan().find(i => i.id === id); if (hasTime(x)) return toast('時刻の順に並びます。順番は時刻で変えてください。');
   const l = plan(x.day), i = l.findIndex(y => y.id === id), j = i + dir;
   if (j < 0 || j >= l.length) return toast(dir < 0 ? 'いちばん上です。' : 'いちばん下です。');
   [l[i], l[j]] = [l[j], l[i]];
   l.forEach((y, k) => U.edits[y.id] = { ...U.edits[y.id], pos: (k + 1) * 1000 });
-  await saveU(); render(true); toast(`${j + 1}番目にしました。`);
+  await saveU(); render(true); const o = $('#ord'); if (o) o.innerHTML = ordBox(id); else toast(`${spotIn(id)}にしました。`);
 }
 const last = day => Math.max(0, ...plan(day).map(x => x.pos)) + 1000;
 const A = {
@@ -744,14 +754,14 @@ const A = {
   say: v => { const u = new SpeechSynthesisUtterance(D.phrases.find(p => p.id === v).zh); u.lang = 'zh-CN'; u.voice = voice(); u.rate = .85; speechSynthesis.cancel(); speechSynthesis.speak(u); },
   dmap, up: v => move(v, -1), down: v => move(v, 1),
   done: async v => { const x = plan().find(i => i.id === v); await edit(v, { done: !x.done }); close(); render(true); },
-  itemsave: async v => { const x = plan().find(i => i.id === v), day = val('iday'); await edit(v, { day, time: val('itime') || x.time || '', ...(day !== x.day ? { pos: last(day) } : {}) }); close(); render(true); toast(`${md(day)}に入れました。`); },
+  itemsave: async v => { const x = plan().find(i => i.id === v), day = val('iday'); await edit(v, { day, time: val('itime') || x.time || '', ...(day !== x.day ? { pos: last(day) } : {}) }); close(); render(true); toast(`${md(day)}の、${spotIn(v)}に入れました。`); },
   itemdel: async v => { await edit(v, { off: true }); close(); render(true); toast('予定から消しました。写真と記録は残っています。', () => edit(v, { off: false })); },
   ptidy: () => { S.ptidy = !S.ptidy; render(true); },
   itemgone: () => sheet('消した予定', plan(S.day || D.days[0].date, true).map(x => `<div class="card row" style="margin-inline:0"><span><b>${esc(x.time || '')}　${esc(info(x).ja)}</b></span><button class="btn small" data-a="itemback" data-v="${x.id}">戻す</button></div>`).join('') || '<p>ありません。</p>', '', 'itemgone'),
   itemback: async v => { await edit(v, { off: false }); close(); render(true); toast('予定に戻しました。'); },
   itemnew: () => sheet('予定を足す', `${field('ntitle', '名前')}${field('ntime', '時刻', '', 'type="time"')}${field('nzh', '中国語の名前（分かれば）', '', 'lang="zh-Hans"')}${field('naddr', '中国語の住所（分かれば）', '', 'lang="zh-Hans"')}${area('nnote', 'メモ')}`, '<button class="btn save" data-a="itemadd">この日に足す</button>'),
   itemadd: async () => { if (!val('ntitle')) return toast('名前を入れてください。'); U.items.push({ id: uid('i'), day: S.day, pos: last(S.day), title: val('ntitle'), time: val('ntime'), zh: val('nzh'), addr: val('naddr'), note: val('nnote') }); await saveU(); close(); render(true); },
-  padd: async v => { const day = val('pday'); U.items.push({ id: uid('i'), day, pos: last(day), place: v }); await saveU(); close(); render(true); toast(`${md(day)}の予定に足しました。`); },
+  padd: async v => { const day = val('pday'); const id = uid('i'); U.items.push({ id, day, pos: last(day), place: v }); await saveU(); close(); render(true); toast(`${md(day)}の、${spotIn(id)}に足しました。`, () => { openItem(id); setTimeout(() => $('#ord')?.scrollIntoView(), 60); }, '順番を見る'); },
   show: v => { S.show = v; render(true); },
   rainy: () => { const c = wxCity(dayOf(S.day)); S.tab = 'places'; S.view = 'list'; S.city = c; S.type = ''; S.pday = ''; S.show = 'indoor'; render(); },
   placenew: () => sheet('行き先を足す', `<div class="stack" style="margin-top:0"><button class="btn go" data-a="gazou">百度の店の画像から足す</button><button class="btn go2" data-a="zasshi">雑誌の写真から足す</button><button class="btn go2" data-a="google">Googleマップから足す</button></div><h3 style="margin-top:20px">自分で1か所ずつ足す</h3>` + place1({}), '<button class="btn save" data-a="placeadd">足す</button>'),

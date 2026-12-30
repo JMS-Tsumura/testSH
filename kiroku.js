@@ -351,9 +351,9 @@ const inOrder = l => l.slice().sort((a, b) => shotAt(a).localeCompare(shotAt(b))
 const tilt = id => { let h = 7; for (const c of id) h = h * 31 + c.charCodeAt(0) >>> 0; return 1 + h % 3; };
 function pile(l) {
   if (l.length < 2) return grid(l);
-  // 6枚までは2列、それより多いときは3列で9枚まで。重なりは端だけにして、どの写真も見えるようにする
-  const n = Math.min(9, l.length), per = n > 6 ? 3 : 2, rows = Math.ceil(n / per), w = per > 2 ? 36 : 51.5, step = w * .93, high = w + (rows - 1) * step + 5;
-  return `<div class="pile" style="aspect-ratio:${(100 / high).toFixed(3)}">${l.slice(0, n).map(([p, r], i) => { const row = i / per | 0, m = Math.min(per, n - row * per), c = i % per, gap = (99 - w) / (per - 1), x = (100 - w - (m - 1) * gap) / 2 + c * gap; return `<button class="tl${nwTile(p, r) ? ' new' : ''}${isNew(r.id) ? ' neo' : ''}"${nwTile(p, r)} style="width:${w}%;left:${x.toFixed(1)}%;top:${((row * step + 1.5 + (c % 2) * 2) / high * 100).toFixed(1)}%;transform:rotate(${(i % 2 ? 1 : -1) * tilt(p)}deg)" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}" data-thumb="1" alt="">${bub(p)}</button>`; }).join('')}${l.length > n ? `<span class="cnt">ほか${l.length - n}枚</span>` : ''}</div>`;
+  // 6枚までは2列、それより多いときは3列。畳まずに全部並べる。重なりは端だけにして、どの写真も見えるようにする
+  const n = l.length, per = n > 6 ? 3 : 2, rows = Math.ceil(n / per), w = per > 2 ? 36 : 51.5, step = w * .93, high = w + (rows - 1) * step + 5;
+  return `<div class="pile" style="aspect-ratio:${(100 / high).toFixed(3)}">${l.map(([p, r], i) => { const row = i / per | 0, m = Math.min(per, n - row * per), c = i % per, gap = (99 - w) / (per - 1), x = (100 - w - (m - 1) * gap) / 2 + c * gap; return `<button class="tl${nwTile(p, r) ? ' new' : ''}${isNew(r.id) ? ' neo' : ''}"${nwTile(p, r)} style="width:${w}%;left:${x.toFixed(1)}%;top:${((row * step + 1.5 + (c % 2) * 2) / high * 100).toFixed(1)}%;transform:rotate(${(i % 2 ? 1 : -1) * tilt(p)}deg)" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}" data-thumb="1" alt="">${bub(p)}</button>`; }).join('')}</div>`;
 }
 function flow(l) {
   let out = '', t = [];
