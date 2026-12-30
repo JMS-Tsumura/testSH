@@ -123,7 +123,13 @@ const SX = {}, SV = {};
 const rowKey = e => e.querySelector('[data-a]')?.dataset.a;
 const keepX = root => root.querySelectorAll('.chips').forEach(e => { SX[rowKey(e)] = e.scrollLeft; });
 const backX = root => root.querySelectorAll('.chips').forEach(e => { const k = rowKey(e), on = e.querySelector('[aria-pressed=true]'); if (k in SX) e.scrollLeft = SX[k]; const v = on?.dataset.v, moved = !(k in SX) || SV[k] !== v; SV[k] = v; if (on && moved && (on.offsetLeft < e.scrollLeft || on.offsetLeft + on.offsetWidth > e.scrollLeft + e.clientWidth)) e.scrollLeft = on.offsetLeft - 60; });
+// ひとつ前の画面。タブ、日、一覧と地図、記録の見せ方が変わったときに覚える
+const HIS = []; let shown0 = null, backing = false;
+const viewKey = () => [S.tab, S.tab === 'today' ? S.day : S.tab === 'places' ? S.view : S.tab === 'record' ? S.rec + S.rday : ''].join('|');
+const snapS = () => Object.fromEntries(['tab', 'day', 'view', 'city', 'type', 'pday', 'show', 'wcat', 'word', 'rec', 'rday'].map(k => [k, S[k]]));
 function render(keep) {
+  const k0 = viewKey(); if (shown0 && shown0.k !== k0 && !backing) { HIS.push({ ...shown0, y: $('#main').scrollTop }); if (HIS.length > 40) HIS.shift(); }
+  shown0 = { k: k0, s: snapS() };
   const m = $('#main'), y = m.scrollTop, low = keep && S.tab === 'record' && m.scrollHeight - m.clientHeight - y < 60 && y > 0;
   const d = dayOf(S.day) || D.days[0], st = document.documentElement.style;
   st.setProperty('--day', d.color); st.setProperty('--dayink', d.ink); st.setProperty('--tint', d.tint);
@@ -498,7 +504,7 @@ const place1 = p => `${area('ppaste', '貼りつけ（店の名前や住所を�
 /* ---------- 開くもの ---------- */
 let lock;
 // 読みもの（hon.json）。町と訪問地の名前の横に本の印を出し、押すと読める
-let HON = {}, honBack = null;
+let HON = {};
 const BOOK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.500C10 4.800 7 4.300 3.500 4.500v13.500c3.500-.2 6.500.3 8.500 2 2-1.700 5-2.200 8.500-2V4.500C17 4.300 14 4.800 12 6.500ZM12 6.500V20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"/></svg>';
 const honOf = x => { if (!x) return ''; if (typeof x === 'string') return HON[x] ? x : ''; if (x.place && HON[x.place]) return x.place; const t = x.title || ''; return t ? Object.keys(HON).find(k => (HON[k].m || []).some(m => t.includes(m))) || '' : ''; };
 // 予定や行き先のボタンの中に置く印。外側のボタンより先に効く
@@ -511,7 +517,7 @@ function openHon(k) {
   const h = HON[k]; if (!h) return;
   const [y, m, dd] = h.date.split('-');
   sheet(h.ja, `<div class="honb"><p class="lead">${esc(h.lead)}</p>${h.secs.map(s => `<h3>${esc(s.h)}</h3><ul>${s.l.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}<h3>情報の元</h3><ul class="hons">${h.src.map(x => `<li><a href="${esc(x.u)}">${esc(x.t)}</a><span class="tag${x.o ? ' ok' : ''}">${x.o ? '公式' : '非公式'}</span></li>`).join('')}</ul><p class="sub">${+y}年${+m}月${+dd}日に調べました。言い伝えや、のちに変わったことも含みます。</p></div>`,
-    honBack ? '<button class="btn" data-a="honback">前の画面へ戻る</button>' : '', 'hon');
+    !$('#sheet').hidden && $('#sheet').dataset.of || SHB.length ? '<button class="btn" data-a="honback">前の画面へ戻る</button>' : '', 'hon', 'hon|' + k);
 }
 const cpy = a => a ? ` <button class="cpy" data-a="copy" data-v="${esc(a)}" aria-label="住所をコピー">コピー</button>` : '';
 function full(zh, sub) {
@@ -521,12 +527,16 @@ function full(zh, sub) {
   if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { $('#full').hidden ? l.release() : lock = l; }).catch(() => {});
 }
 let sheetName = '';
-function sheet(title, body, act = '', name = '') {
-  sheetName = name; keepX($('#sheet')); delete $('#sheet').dataset.of;
+// 重ねて開いた画面の、ひとつ前。of は開き直せる画面の印（item|番号 など）
+let SHB = [];
+function sheet(title, body, act = '', name = '', of = '') {
+  const e = $('#sheet'), was = e.hidden ? '' : e.dataset.of || ''; if (was && was !== of) SHB.push([was, $('#sheet .body').scrollTop]);
+  const i = of ? SHB.findIndex(x => x[0] === of) : -1; if (i >= 0) SHB.length = i; e.dataset.of = of;
+  sheetName = name; keepX($('#sheet'));
   $('#sheet').innerHTML = `<header><h2>${esc(title)}</h2><button class="x" data-a="close">閉じる</button></header><div class="body">${body}</div>${act ? `<div class="act">${act}</div>` : ''}`;
   $('#sheet').hidden = false; backX($('#sheet')); $('#sheet .x').focus({ preventScroll: true }); fillPhotos();
 }
-const close = () => { honBack = null; $('#sheet').hidden = true; $('#sheet').innerHTML = ''; sheetName = ''; };
+const close = () => { SHB = []; $('#sheet').hidden = true; $('#sheet').innerHTML = ''; sheetName = ''; };
 let tt;
 function toast(text, undo, label = '元に戻す') {
   clearTimeout(tt);
@@ -540,22 +550,54 @@ const pick = (id, label, opts, v) => `<label class="f">${label}<select id="${id}
 const val = id => $('#' + id).value.trim();
 const dayOpts = () => D.days.map(d => [d.date, md(d.date)]);
 
+// 書いた途中のものがあれば、うっかり戻らない
+const unsaved = () => {
+  if (sheetName === 'form') { if (F.isNew) return false; readForm(); return JSON.stringify(F) !== fwas; }
+  if (sheetName === 'gazo' && G?.items.length || sheetName === 'tori' && (T?.items.length || T?.file)) return true;
+  return [...$('#sheet').querySelectorAll('input,textarea,select')].some(e => e.type === 'file' ? false : e.type === 'checkbox' || e.type === 'radio' ? e.checked !== e.defaultChecked : e.tagName === 'SELECT' ? e.selectedIndex !== Math.max(0, [...e.options].findIndex(o => o.defaultSelected)) : e.value !== e.defaultValue);
+};
+async function goBack() {
+  const slide = e => matchMedia('(prefers-reduced-motion:reduce)').matches || e.animate([{ transform: 'translateX(-28px)', opacity: .5 }, { transform: 'none', opacity: 1 }], 180);
+  if (!$('#pv').hidden) { pvclose(); return true; }
+  if (!$('#full').hidden) { A.unfull(); return true; }
+  if (!$('#sheet').hidden) {
+    if (unsaved()) { toast('書いた途中のものがあります。やめるときは「閉じる」を押してください。'); return false; }
+    const st = SHB.slice(), p = st.pop(); await A.close(); if (!p) { slide($('#main')); return true; }
+    const [k, id] = p[0].split('|'); ({ item: openItem, place: openPlace, rec: openRec, hon: openHon })[k](id); if ($('#sheet').hidden) return true;
+    SHB = st; $('#sheet .body').scrollTop = p[1]; if (k === 'hon' && !st.length) $('#sheet .act')?.remove(); slide($('#sheet .body')); return true;
+  }
+  const h = HIS.pop(); if (!h) return false;
+  if (S.tab === 'record' && h.s.tab !== 'record') NEW.clear();
+  Object.assign(S, h.s); S.end = false; M = null; S.tab !== 'places' ? stopWatch() : S.me && startWatch();
+  backing = true; try { render(); } finally { backing = false; } $('#main').scrollTop = h.y; slide($('#main')); return true;
+}
+// 左から右へのフリック。横に動く列、地図、書く欄から始めたときは何もしない
+let fl = null;
+const slides = e => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(e).overflowX) && !(e.classList.contains('pvs') && e.scrollLeft < 2)) return true; return false; };
+const flEnd = e => {
+  const f = fl, t = e.changedTouches[0]; fl = null; if (!f || held || e.touches.length) return;
+  const x = t.clientX - f.x, y = Math.abs(t.clientY - f.y); if (x < 70 || y > x * .5 || e.timeStamp - f.t > 700 || String(getSelection())) return;
+  if (e.cancelable) e.preventDefault(); goBack().catch(fail);
+};
+document.addEventListener('touchstart', e => {
+  const t = e.touches[0], el = e.target.nodeType === 1 ? e.target : e.target.parentElement;
+  fl = !D || e.touches.length > 1 || el.closest('input,textarea,select,canvas,audio,video') || slides(el) ? null : { x: t.clientX, y: t.clientY, t: e.timeStamp };
+  // 同期で画面が描き直されると、押した部品が消えて document まで届かない。部品そのもので受ける
+  if (fl) e.target.addEventListener('touchend', flEnd, { passive: false, once: true });
+}, { passive: true });
+document.addEventListener('touchcancel', () => { fl = null; });
 function openItem(id) {
-  honBack = null;
   const x = plan().find(i => i.id === id); if (!x) return close();
   const n = info(x);
   sheet(n.ja, `${honWide(honOf(x))}<p>${md(x.day)}　${esc(x.time || '時刻なし')}</p>${x.note ? `<p>${esc(x.note)}</p>` : ''}${n.zh || n.addr ? `<p lang="zh-Hans" style="font-size:19px;margin-top:8px">${esc(n.zh)}<br>${esc(n.addr)}${cpy(n.addr)}</p><div class="stack"><button class="btn" data-a="addr" data-v="${id}">住所を見せる</button></div>${goBtns(n)}` : ''}${n.p ? `<div class="stack"><button class="btn" data-a="place" data-v="${n.p.id}">行き先のカードを見る</button></div>` : ''}
 <div class="sec" style="padding-inline:0"><h2>予定を変える</h2></div><div class="stack ed" style="margin:0 0 14px"><button class="btn" data-a="itemdel" data-v="${id}">行かなかった（予定から消す）</button><p class="sub">写真と記録は消えません。</p></div>${hasTime(x) ? '<p class="sub">時刻の順に並びます。順番を変えるときは、時刻を変えてください。</p>' : `<div class="two"><button class="btn" data-a="up" data-v="${id}">上へ</button><button class="btn" data-a="down" data-v="${id}">下へ</button></div>`}${pick('iday', '日', dayOpts(), x.day)}${field('itime', '時刻', /^\d\d?:\d\d$/.test(x.time || '') ? x.time.padStart(5, '0') : '', 'type="time"')}<div class="stack"><button class="btn" data-a="itemsave" data-v="${id}">日と時刻を変える</button></div>`,
-    `<button class="btn save" data-a="done" data-v="${id}">${x.done ? '済みを取り消す' : '済みにする'}</button>`);
-  $('#sheet').dataset.of = 'item|' + id;
+    `<button class="btn save" data-a="done" data-v="${id}">${x.done ? '済みを取り消す' : '済みにする'}</button>`, '', 'item|' + id);
 }
 function openPlace(id) {
-  honBack = null;
   const p = place(id); if (!p) return; const x = { zh: p.zh, addr: p.addr, p }, own = U.places.some(q => q.id === id && !q.hid), off = U.places.some(q => q.id === id && q.deleted);
   const src = p.src;
   sheet(p.ja, `${honWide(honOf(id))}${pic(p) ? `<img class="photo" style="margin:0 0 4px" src="${pic(p).src}" alt="">${credit(pic(p))}` : ''}<p lang="zh-Hans" style="font-size:24px;font-weight:600">${esc(p.zh)}</p><p lang="zh-Hans">${esc(p.addr || '')}${cpy(p.addr)}</p>${p.near ? `<p style="margin-top:8px"><b>${esc(p.near)}</b></p>` : ''}${p.about ? `<p style="margin-top:8px">${esc(p.about)}</p>` : ''}${p.note ? `<p style="margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.note)}</p>` : ''}${U.pnotes[id] ? `<p class="mine" style="margin-top:8px">${esc(U.pnotes[id])}</p>` : ''}${distTo(p) === null ? '' : `<p class="dist" style="margin-top:8px">${dtext(distTo(p))}${posOf(p).rough ? '（位置はおおよそ）' : ''}</p>`}${p.map && /^https:\/\//.test(p.map) ? `<div class="stack"><a class="btn go2" href="${esc(p.map)}">もとの地図のリンクを開く</a></div>` : ''}${visits(id)}${p.ph ? `<img class="photo" data-photo="${esc(p.ph)}" alt="雑誌の写真">` : ''}${p.rec ? `<div class="recbox"><b>${esc(p.rec.by)}のおすすめ</b><p>${esc(p.rec.text)}</p><a href="${esc(p.rec.url)}">もとの記事</a></div>` : ''}<dl class="kv">${[['最寄り駅', p.station], ['営業時間', p.hours], ['予約', p.booking]].map(([k, v]) => own && !v ? '' : `<dt>${k}</dt><dd>${v ? esc(v) : '<span class="tag un">未確認</span>'}</dd>`).join('')}${src ? `<dt>情報の元</dt><dd><span class="tag ${src.official ? 'ok' : 'un'}">${src.official ? '公式' : '非公式'}</span> ${srcLink(src)}</dd><dt>確認日</dt><dd>${esc(p.checked)}</dd>` : ''}</dl>${p.zh || p.addr ? `<button class="btn" data-a="paddr" data-v="${id}">住所を見せる</button>${goBtns(x)}` : ''}<div class="stack"><button class="btn" data-a="pmemo" data-v="${id}">${U.pnotes[id] ? 'メモを書き直す' : 'メモを書く'}</button><button class="btn" data-a="here" data-v="${id}">いまいる所をこの場所の位置にする</button></div>${own ? `<div class="stack"><button class="btn" data-a="placeedit" data-v="${id}">この場所を書き直す</button></div>` : ''}${D.marks.some(m => m.id === id) ? '' : `<div class="stack"><button class="btn" data-a="${off ? 'placeback' : 'placedel'}" data-v="${id}">${off ? 'この行き先を戻す' : 'この行き先を消す'}</button></div>`}${pick('pday', '予定に入れる日', dayOpts(), S.day)}`,
-    `<button class="btn save" data-a="padd" data-v="${id}">この日の予定に足す</button>`);
-  $('#sheet').dataset.of = 'place|' + id;
+    `<button class="btn save" data-a="padd" data-v="${id}">この日の予定に足す</button>`, '', 'place|' + id);
 }
 
 /* ---------- 記録 ---------- */
@@ -567,7 +609,9 @@ const noDraft = () => { try { localStorage.removeItem('tabimado-draft'); } catch
 function openForm(r) {
   F = r || { id: uid('r'), isNew: true, kind: '買った', cat: '買い物', date: today(), title: '', amount: '', place: '', memo: '', photos: [] };
   form();
+  readForm(); fwas = JSON.stringify(F);
 }
+let fwas = ''; // 書き直しを始めたときの中身
 function spots() {
   const ids = places().map(p => p.id); if (F.pid && !ids.includes(F.pid) && place(F.pid)) ids.unshift(F.pid);
   return [['', '選ばない'], ...ids.map(i => [i, short(place(i).ja) + (place(i).city === '蘇州' ? '（蘇州）' : '')])];
@@ -601,7 +645,7 @@ const fillPhotos = () => document.querySelectorAll('img[data-photo]:not([src])')
 function openRec(id) {
   const r = R.find(x => x.id === id); if (!r) return;
   sheet(r.title || r.kind, `<p><span class="tag">${esc(r.kind)}</span>　${md(r.date)}　${esc(hmOf(r))}${spotName(r) ? '　' + esc(spotName(r)) : ''}${r.who ? '　' + esc(nick(r.who)) : ''}${r.priv ? '　自分だけ' : ''}</p>${+r.amount ? `<p style="margin-top:8px"><b style="font-size:24px">${cny(r.amount)}</b>　約${yen(r.amount)}　<span class="sub">${esc(r.cat)}</span></p>` : ''}${r.to ? `<p style="margin-top:10px">${quote(r)}</p>` : ''}${r.memo ? `<p style="white-space:pre-wrap;margin-top:10px">${esc(r.memo)}</p>` : ''}${r.photos.map(p => `<img class="photo" data-photo="${p}" alt="写真">`).join('')}`,
-    canEdit(r) ? `<div class="two"><button class="btn" data-a="recedit" data-v="${id}">書き直す</button><button class="btn" data-a="recdel" data-v="${id}">消す</button></div>` : '');
+    canEdit(r) ? `<div class="two"><button class="btn" data-a="recedit" data-v="${id}">書き直す</button><button class="btn" data-a="recdel" data-v="${id}">消す</button></div>` : '', '', 'rec|' + id);
 }
 
 /* ---------- 書き出しと受け取り ---------- */
@@ -688,8 +732,7 @@ const A = {
   day: v => { S.day = v; render(); },
   city: v => { S.city = v; M = null; render(true); }, type: v => { S.type = v; M = null; render(true); }, pday: v => { S.pday = v; render(true); },
   wcat: v => { S.wcat = v; S.word = null; render(); }, word: v => { S.word = v; render(); }, rec: v => { S.rec = v; render(); }, rday: v => { S.rday = v; S.end = v === tnow(); render(); },
-  hon: (v, b) => { if (b.classList.contains('honw')) { const t = $('#sheet').dataset.of; honBack = t ? [t, $('#sheet .body').scrollTop] : null; } else honBack = null; openHon(v); },
-  honback: () => { const [t, y] = honBack; const [k, i] = t.split('|'); k === 'item' ? openItem(i) : openPlace(i); $('#sheet .body').scrollTop = y; },
+  hon: v => openHon(v), honback: () => goBack(),
   close: async () => { if (sheetName === 'form' && !F.isNew) noDraft(); else if (sheetName === 'form') { readForm(); if (F.title || F.memo || F.photos.length || F.amount !== '') toast('書きかけは残してあります。もう一度開くと続きから書けます。'); else noDraft(); } close(); render(true); },
   item: openItem, place: openPlace,
   go: v => { const x = info(plan().find(i => i.id === v)); sheet('ここへ行く', `<h3>${esc(x.ja)}</h3><p lang="zh-Hans">${esc(dest(x))}</p>${goBtns(x)}<p class="sub" style="margin-top:14px">地図が開かないときや、違う場所が出たときは、住所を運転手や駅員に見せてください。</p>`, `<button class="btn" data-a="addr" data-v="${v}">住所を見せる</button>`); },
