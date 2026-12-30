@@ -409,7 +409,7 @@ function nowBox() {
 VIEW.record = () => {
   const list = recMain(), seg = `<div class="seg s3">${[['all', '流れ'], ['photo', '写真'], ['money', 'お金']].map(([v, t]) => `<button data-a="rec" data-v="${v}" aria-pressed="${v === S.rec}">${t}</button>`).join('')}</div>`;
   const nwp = '<button id="nwp" data-a="nwgo" hidden></button>';
-  if (S.rec === 'money') return headRow(seg) + money(recs().filter(r => !r.ph)) + nwp;
+  if (S.rec === 'money') return headRow(seg) + '<div class="pad ed" style="margin-top:12px"><button class="btn go2" data-a="payin">支払いの画面から足す</button><p class="sub">支付宝と微信支付の一覧の画像から、まだ登録していない支出だけを足します。</p></div>' + money(recs().filter(r => !r.ph)) + nwp;
   const l = list.filter(r => (S.rec !== 'photo' || r.photos.length) && (!S.rday || dayR(r) === S.rday));
   const days = chips('rday', [['', 'すべて'], ...[...new Set([...D.days.map(d => d.date), ...list.map(dayR)])].sort().map(d => [d, `${+d.slice(5, 7)}/${+d.slice(8)}`])], S.rday || '');
   const top = headRow(seg + days), roll = rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '';

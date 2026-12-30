@@ -211,3 +211,5 @@ a.dli{grid-template-columns:34px 54px 1fr auto;color:inherit;text-decoration:non
 .stp .hon{position:static;display:inline-grid;padding:0;background:none;color:var(--go)}.done .hon{color:var(--sub)}
 .item:has(.hon){grid-template-columns:36px 54px 1fr auto auto}.item .hon{margin:-6px -8px -6px -6px}
 .ordt{margin:0 0 10px;font-size:17px;line-height:1.5;min-height:3em}.ordt b{color:var(--go)}.ord{list-style:none;margin:12px 0 4px;padding:0;border:1.500px solid var(--line);border-radius:12px;overflow:hidden}.ord li{display:grid;grid-template-columns:24px 46px 1fr auto;gap:8px;align-items:center;min-height:38px;padding:5px 12px;border-top:1.500px solid var(--line);font-size:15px}.ord li:first-child{border-top:0}.ord li>b{font-weight:400;overflow-wrap:anywhere}.ord span,.ord small{color:var(--sub)}.ord .me{background:var(--now);color:var(--ink)}.ord .me span{color:var(--ink)}.ord .me>b{font-weight:700;font-size:16px}.ord em{font-style:normal;font-weight:700;font-size:13px}
+
+.gh.py2{grid-template-columns:repeat(2,1fr)}.pyc .f{margin-top:8px}.pyl{line-height:1.5}.pyl b{font-size:20px}.pyc .gh{margin-top:6px}

@@ -553,7 +553,7 @@ const dayOpts = () => D.days.map(d => [d.date, md(d.date)]);
 // 書いた途中のものがあれば、うっかり戻らない
 const unsaved = () => {
   if (sheetName === 'form') { if (F.isNew) return false; readForm(); return JSON.stringify(F) !== fwas; }
-  if (sheetName === 'gazo' && G?.items.length || sheetName === 'tori' && (T?.items.length || T?.file)) return true;
+  if (sheetName === 'gazo' && G?.items.length || sheetName === 'pay' && PY?.items.length || sheetName === 'tori' && (T?.items.length || T?.file)) return true;
   return [...$('#sheet').querySelectorAll('input,textarea,select')].some(e => e.type === 'file' ? false : e.type === 'checkbox' || e.type === 'radio' ? e.checked !== e.defaultChecked : e.tagName === 'SELECT' ? e.selectedIndex !== Math.max(0, [...e.options].findIndex(o => o.defaultSelected)) : e.value !== e.defaultValue);
 };
 async function goBack() {
@@ -815,7 +815,7 @@ const A = {
   share, update: () => { S.updating = true; S.reg.waiting?.postMessage('update'); }
 };
 // 見るだけの人には、書く操作を出さない。本当の守りは Supabase の側にある
-const WRITE = ['wph', 'pwhere', 'koutei', 'kogo', 'recnew', 'kind', 'arrive', 'where', 'wset', 'wname', 'lopen', 'lpaste', 'lset', 'lgo', 'ladd', 'qpid', 'roll', 'rolled', 'up', 'down', 'done', 'itemsave', 'itemdel', 'itemback', 'itemgone', 'ptidy', 'itemnew', 'itemadd', 'padd', 'placenew', 'zasshi', 'google', 'gazou', 'gsave', 'chk', 'chkok', 'chkdel', 'tsave', 'placeedit', 'placeadd', 'placedel', 'placeback', 'placegone', 'tidy', 'pmemo', 'pmemosave', 'here', 'bkedit', 'bksave', 'bknew', 'bkadd', 'bkdel', 'exp2'];
+const WRITE = ['wph', 'pwhere', 'koutei', 'kogo', 'recnew', 'kind', 'arrive', 'where', 'wset', 'wname', 'lopen', 'lpaste', 'lset', 'lgo', 'ladd', 'qpid', 'roll', 'rolled', 'up', 'down', 'done', 'itemsave', 'itemdel', 'itemback', 'itemgone', 'ptidy', 'itemnew', 'itemadd', 'padd', 'placenew', 'zasshi', 'google', 'gazou', 'gsave', 'payin', 'pysave', 'chk', 'chkok', 'chkdel', 'tsave', 'placeedit', 'placeadd', 'placedel', 'placeback', 'placegone', 'tidy', 'pmemo', 'pmemosave', 'here', 'bkedit', 'bksave', 'bknew', 'bkadd', 'bkdel', 'exp2'];
 document.head.insertAdjacentHTML('beforeend', `<style>${WRITE.map(a => `.viewer [data-a="${a}"]`).join()},.viewer .ed,.viewer label:has(#imp),.viewer #sheet .f:not(:has(#lwho,#lpass,#rjpy,#eday,#fmemo,#fdate,#fhm)){display:none!important}</style>`);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && viewer() && WRITE.includes(b.dataset.a)) return; if (b) Promise.resolve(A[b.dataset.a](b.dataset.v, b)).catch(fail); });
 document.addEventListener('input', e => { if (e.target.id === 'cc') { const n = num(e.target.value); $('#cj').value = n === '' ? '' : Math.round(n * rate()); } if (e.target.id === 'cj') { const n = num(e.target.value); $('#cc').value = n === '' ? '' : Math.round(n / rate() * 100) / 100; } if (e.target.id === 'famount') { const n = num(e.target.value); $('#fyen').textContent = n ? '約' + yen(n) : ''; } if (sheetName === 'form' && e.target.id !== 'fphoto') readForm(); });

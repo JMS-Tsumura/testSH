@@ -139,19 +139,134 @@ async function chkok(i) {
 }
 async function chkdel(i) { const p = U.places.find(y => y.id === G.items[+i].id); if (!p) return; p.deleted = Date.now(); await saveU(); render(true); later2().length ? chk() : close(); toast('消しました。', async () => { delete p.deleted; await saveU(); }); }
 
+const pastable = () => G && sheetName === 'gazo' || PY && sheetName === 'pay', takeIn = f => sheetName === 'pay' ? pyread(f) : gread1(f);
 // 貼り付け。ボタンでも、長押しの「ペースト」でも受け取る
 async function gpaste() {
   let f = [];
   try { for (const it of await navigator.clipboard.read()) { const t = it.types.find(t => t.startsWith('image/')); if (t) f.push(await it.getType(t)); } }
   catch (e) { console.warn(e); return gpbox('貼り付けられませんでした。下の枠を長押しして「ペースト」を押すか、カメラロールから選んでください。'); }
-  if (!G || sheetName !== 'gazo') return; if (!f.length) return gpbox('コピーした画像がありません。スクリーンショットをコピーしてから、もう一度押してください。'); gread1(f);
+  if (!pastable()) return; if (!f.length) return gpbox('コピーした画像がありません。スクリーンショットをコピーしてから、もう一度押してください。'); takeIn(f);
 }
 function gpbox(t) { if (!$('#gs')) return; $('#gs').textContent = t; if (!$('#gpb')) $('#gs').insertAdjacentHTML('afterend', '<div id="gpb" class="gpb" contenteditable="true" role="textbox" aria-label="画像を貼り付ける枠" data-ph="ここを長押しして「ペースト」"></div>'); }
-document.addEventListener('paste', e => { if (!G || sheetName !== 'gazo' || !$('#gzf')) return; const f = [...(e.clipboardData?.files || [])].filter(x => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); gread1(f); } else if (e.target.closest?.('#gpb')) { e.preventDefault(); $('#gs').textContent = 'コピーした画像がありません。'; } });
+document.addEventListener('paste', e => { if (!pastable() || !$('#gzf')) return; const f = [...(e.clipboardData?.files || [])].filter(x => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); takeIn(f); } else if (e.target.closest?.('#gpb')) { e.preventDefault(); $('#gs').textContent = 'コピーした画像がありません。'; } });
 
 Object.assign(A, { gazou, gpaste, gsave, chk, chkok, chkdel, ghow: v => { const [i, h] = v.split(' '); G.items[+i].how = h; gput(+i); } });
 document.addEventListener('input', e => { const t = e.target; if (G && sheetName === 'gazo' && t.dataset.gf) { const [i, k] = t.dataset.gf.split(' '); G.items[+i][k] = t.value; const m = document.querySelector(`[data-gm="${i}"]`); if (m) m.textContent = gmap(G.items[+i]); } });
-document.addEventListener('change', e => { if (G && sheetName === 'gazo' && e.target.id === 'gzf' && e.target.files.length) { const f = [...e.target.files]; e.target.value = ''; gread1(f); } });
+document.addEventListener('change', e => { if (pastable() && e.target.id === 'gzf' && e.target.files.length) { const f = [...e.target.files]; e.target.value = ''; takeIn(f); } });
+
+/* ---------- 支払い一覧の画面（支付宝、微信支付）から、支出を足す。画像はこのiPhoneの中だけで読み、残さない ---------- */
+let PY = null; // { items: [{ date, hm, amt, title, cat, key, in, dup, cut, ... }], busy }
+const pyBg = a => { const h = new Uint32Array(256); for (let i = 0; i < a.length; i += 16) h[a[i + 1]]++; let m = 128; for (let i = 128; i < 256; i++) if (h[i] > h[m]) m = i; return m; };
+// 右はしの金額を1字ずつに分ける。桁の数と、3と5の区別は形から決める
+function pyGlyph(c, y0, y1) {
+  const x0 = Math.round(c.width * .5), W = Math.round(c.width * .985) - x0, H = y1 - y0, d = c.getContext('2d').getImageData(x0, y0, W, H).data, bg = pyBg(d); let mn = 255; for (let i = 0; i < d.length; i += 4) mn = Math.min(mn, d[i + 1]);
+  const ink = (x, y) => d[(y * W + x) * 4 + 1] < (bg + mn) / 2, run = []; let on = -1;
+  for (let x = 0; x <= W; x++) { let k = false; if (x < W) for (let y = 0; y < H && !k; y++) k = ink(x, y); if (k && on < 0) on = x; if (!k && on >= 0) { run.push([on, x]); on = -1; } }
+  const g = []; for (const q of run.reverse()) { if (g.length && g[0][0] - q[1] > H * .4) break; let a = H, b = 0; for (let y = 0; y < H; y++) for (let x = q[0]; x < q[1]; x++) if (ink(x, y)) { a = Math.min(a, y); b = Math.max(b, y + 1); break; } g.unshift([q[0], q[1], a, b]); }
+  const tall = Math.max(...g.map(q => q[3] - q[2])), dg = [], pt = g.map(([a, b, t, u]) => { if (u - t > tall * .7) { let l = 0, r = 0; for (let y = t + Math.round((u - t) * .2); y < t + (u - t) * .4; y++) for (let x = a; x < b; x++) if (ink(x, y)) x < (a + b) / 2 ? l++ : r++; dg.push(l > r ? '5' : '3'); return 'd'; } return t > Math.min(...g.map(q => q[2])) + tall * .6 ? '.' : (b - a) > (u - t) * 1.3 ? '-' : '+'; }).join('');
+  return { pt, dg, x0: x0 + (g[0] ? g[0][0] : 0), x1: x0 + (g.length ? g[g.length - 1][1] : 0), bg };
+}
+function pyCut(c, x, y, w, h, k, hi, lo, hide) {
+  const o = document.createElement('canvas'); o.width = Math.round(w * k) + 40; o.height = Math.round(h * k) + 40; const g = o.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.imageSmoothingQuality = 'high'; g.drawImage(c, x, y, w, h, 20, 20, w * k, h * k);
+  if (hide) { g.fillRect(20 + (hide - x) * k, 0, o.width, 20 + h * .4 * k); }
+  const m = g.getImageData(0, 0, o.width, o.height), a = m.data; for (let i = 0; i < a.length; i += 4) a[i] = a[i + 1] = a[i + 2] = Math.max(0, Math.min(255, ((a[i] + a[i + 1] + a[i + 2]) / 3 - lo) / (hi - lo) * 255)); g.putImageData(m, 0, 0); return o;
+}
+const pyRead = async (w, cv, psm, wl = '') => { await w.setParameters({ tessedit_pageseg_mode: psm, tessedit_char_whitelist: wl }); const { data } = await limit(w.recognize(cv, {}, { blocks: true, text: false }), 60000); return (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines)).sort((a, b) => a.bbox.y0 - b.bbox.y0); };
+const most = l => { const n = {}; let b = ''; for (const x of l) if (x) { n[x] = (n[x] || 0) + 1; if (!b || n[x] > n[b]) b = x; } return [b, n[b] || 0]; };
+// 桁の数が合う読みだけを使い、1桁ずつ多数決にする
+function pyAmount(rd, g) {
+  const n = g.dg.length, m = /^([-+]?)(?:d|\.)*\.dd$/.exec(g.pt), c = rd.map(t => { let d = t.replace(/\D/g, ''); while (d.length > n && /35|53/.test(d)) d = d.replace(/35|53/, '3'); return d; }).filter(d => d.length === n); if (!m || n < 3 || !c.length) return null;
+  let bad = c.length < 2, v = ''; for (let i = 0; i < n; i++) { let [x, k] = most(c.map(d => d[i])); if (x === '3' || x === '5') x = g.dg[i]; else if (k * 3 < c.length * 2) bad = true; v += x; }
+  return { amt: +v / 100, plus: m[1] === '+', bad };
+}
+const PYCAT = [['交通', /滴滴|出行|地铁|公交|巴士|铁路|12306|打车|出租|高德|哈啰|单车|航空|机场|交通/], ['入場', /园管理|管理处|文物|博物|美术馆|景区|门票|公园|园林|游船|剧院|影城|电影|文化休闲/], ['食事', /餐|饭|面馆|面点|面包|馄饨|食|茶|咖|咖啡|蟹|团|饼|奶|酒吧|汤|粥|小吃|生煎|小笼|火锅|烘焙|蛋糕|甜|烤|肉|鱼|饮|菜/], ['宿', /酒店|宾馆|民宿/], ['買い物', /超市|便利|商店|百货|服|鞋|药|市场|花|文具|手作|书|全家|罗森|购/]];
+function pyText(L, base) { // 1件分の行から、店の名前、種類、日付、時刻
+  const l = L.map(x => tight(x.words.map(w => w.text).join(' '))).filter(Boolean), o = { title: '', cat: '', date: '', hm: '', rel: false, back: /退款|退货|返金|已关闭|交易关闭|refund/i.test(l.join(' ')) };
+  let k = -1, m = null; const back = n => { const d = new Date(base + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  for (let i = l.length - 1; i > 0 && k < 0; i--) { m = /([01]?\d|2[0-3])\s*[:：]?\s*([0-5]\d)$/.exec(l[i].replace(/[^\d:：]+$/, '')); if (m && l[i].length < 22 && !/[a-z]{3}/i.test(l[i].replace(/today|yesterday/i, ''))) k = i; }
+  if (k > 0) {
+    o.hm = m[1].padStart(2, '0') + ':' + m[2]; const h = l[k].slice(0, l[k].replace(/[^\d:：]+$/, '').length - m[0].length).trim(), d = /(?:(20\d\d)\D)?\s*(1[0-2]|0?[1-9])\s*[\/月.\-1l|]\s*([0-3]\d|[1-9])\s*日?\s*$/.exec(h);
+    if (/前天/.test(h)) { o.date = back(2); o.rel = true; } else if (/昨|yesterday/i.test(h)) { o.date = back(1); o.rel = true; } else if (d) { const y = d[1] || base.slice(0, 4), q = `${y}-${d[2].padStart(2, '0')}-${d[3].padStart(2, '0')}`; o.date = !isNaN(Date.parse(q)) && +d[3] < 32 ? (!d[1] && q > base ? `${y - 1}${q.slice(4)}` : q) : ''; } else if (/今|today/i.test(h) || h.length < 4 && !/\d/.test(h)) { o.date = base; o.rel = true; if (!/今|today/i.test(h)) o.guess = true; }
+  }
+  const body = k > 0 ? l.slice(0, k) : l; let t = body[0] || '';
+  t = t.replace(/[〈《<＜（]/g, '(').replace(/[〉》>＞）]/g, ')').replace(/\s*[,，.。·•]\s*(?=[\u3400-\u9fff])/g, '·').replace(/^[^\u3400-\u9fffA-Za-z0-9]+/, '').replace(/[*#]{2,}/g, '**').replace(/[馄饮蚀包锟饱饵混浑钥]\s*[饨钝饱吨纯饺](?=铺|店|王|馆|$)/g, '馄饨');
+  if ((t.match(/\(/g) || []).length > (t.match(/\)/g) || []).length) t = t.replace(/\([^()]*$/, ''); if (/^.?滴.?出.?行?$|滴滴/.test(t)) t = '滴滴出行'; o.title = t.trim();
+  const sub = body.slice(1).join('').replace(/\s/g, ''), hit = x => (PYCAT.find(([, q]) => q.test(x)) || [''])[0]; { const a = hit(o.title), f = /^[了7フ又让口].{1,3}$/.test(sub) || hit(sub) === '食事' ? '食事' : hit(sub); o.cat = a && !(a === '買い物' && f) ? a : f; } return o;
+}
+// 画面を撮った日。画像の中の日時を使い、なければ今日とみなす
+async function pyBase(f) { const s = new TextDecoder('latin1').decode(await f.slice(0, 131072).arrayBuffer()), m = /(20\d\d):(\d\d):(\d\d) \d\d:\d\d:\d\d/.exec(s), n = clock(), d = m && `${m[1]}-${m[2]}-${m[3]}`; return d && d <= n.date ? [d, true] : [n.date, false]; }
+async function pyScan(c, w, base, add) {
+  const k = c.width / 1170, pos = [];
+  for (const W of [900, 740]) { const o = document.createElement('canvas'), z = W / c.width; o.width = W; o.height = Math.round(c.height * z); const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, W, o.height);
+    for (const l of await pyRead(w, o, '11')) { const x = l.words[l.words.length - 1]; if (!x || x.bbox.x1 < W * .85 || x.bbox.x0 < W * .5 || !/^[-—–+一]?[\d,，]+[.,，]\d{1,3}$/.test(x.text)) continue; const y = [x.bbox.y0 / z, x.bbox.y1 / z]; if (!pos.some(p => Math.abs(p[0] - y[0]) < 40 * k)) pos.push(y); } }
+  pos.sort((a, b) => a[0] - b[0]); let n = 0;
+  for (const [i, [a, b]] of pos.entries()) {
+    const y0 = Math.max(0, Math.round(a - 12 * k)), y1 = Math.min(c.height, Math.round(b + 12 * k)), g = pyGlyph(c, y0, y1), rd = [], ax = g.x0 - 8 * k, aw = g.x1 - g.x0 + 16 * k;
+    for (const [z, hi, lo] of [[.5, 5, 250], [.7, 55, 190], [1, 5, 250], [.7, 5, 250]]) rd.push((await pyRead(w, pyCut(c, ax, y0, aw, y1 - y0, z / k, g.bg - hi, Math.max(0, g.bg - lo)), '7', '-+0123456789.,')).map(l => l.words.map(x => x.text).join('')).join(''));
+    const m = pyAmount(rd, g), top = Math.max(0, Math.round(a - 36 * k)), end = Math.min(c.height, Math.round(i + 1 < pos.length ? pos[i + 1][0] - 40 * k : b + 190 * k), top + Math.round(250 * k)), x = 196 * k; if (m && !m.amt) continue;
+    const T = []; for (const z of [.6, .8, 1]) T.push(pyText(await pyRead(w, pyCut(c, x, top, c.width * .78 - x, end - top, z / k, g.bg - 12, g.bg - 105, ax), '6'), base));
+    const v = f => most(T.map(t => t[f])), [title, tn] = v('title'), [date, dn] = v('date'), [hm, hn] = v('hm'); if (!title && !hm) continue;
+    if (!hm && !m) continue; n++;
+    add({ date, hm, amt: m ? m.amt : '', title, cat: v('cat')[0] || 'その他', back: T.some(t => t.back) || !!(m && m.plus), rel: T.some(t => t.rel && t.date === date), bad: [(!m || m.bad) && '金額', (dn < 2 || hn < 2 || T.every(t => t.guess || !t.date)) && '日付と時刻', tn < 2 && '名前'].filter(Boolean), cut: crop(c, [40 * k, Math.max(0, a - 30 * k), c.width - 30 * k, Math.max(b + 30 * k, end - 20 * k)]) });
+  }
+  return n;
+}
+// 店の名前か、同じ場所の記録にはさまれているかで、訪問地を決める。どちらでもなければ店の名前のまま
+function pySpot(x) {
+  if (x.cat === '交通') return ''; const t = flat(x.title); let b = '', bs = 0;
+  if (t) for (const p of places()) { const z = String(p.zh || p.ja || ''), core = flat(z.split(/[\s·・(（]/)[0]); if (core.length < 3 && !(core.length === 2 && t.startsWith(core))) continue; if (!t.includes(core)) continue; const s = core.length * 10 + [...new Set(flat(z))].filter(c => t.includes(c)).length; if (s > bs) { bs = s; b = p.id; } }
+  if (b) return b; const l = line(recMain().filter(r => r.date === x.date && !r.id.startsWith('w_') && !r.pay)), q = l.filter(r => hmOf(r) <= x.hm).pop(), n = l.find(r => hmOf(r) >= x.hm); if (q && n && spotKey(q) && spotKey(q) === spotKey(n)) return spotKey(q);
+  return /收钱码|转账|^给|\*\*/.test(x.title) || !x.title ? '' : '=' + x.title;
+}
+const pyKey = x => `${x.date}T${x.hm}|${(+x.amt).toFixed(2)}`, pyT = (d, hm) => Date.parse(`${d}T${hm || '12:00'}:00Z`) / 6e4;
+// 登録ずみかどうか。前に画像から入れた分は時刻と金額で、手で入れた分は同じ日の同じ金額で見分ける。1つの記録は1件にだけ当てる
+function pyMatch() {
+  const used = new Set(), l = recs().filter(r => +r.amount && !r.ph), I = PY.items; I.forEach(x => { x.dup = null; x.twin = false; });
+  const same = new Set(); for (const x of I) { const k = pyKey(x) + x.title; if (x.amt && x.hm && I.some(y => y !== x && y.img !== x.img && same.has(y) && pyKey(y) === pyKey(x))) x.twin = true; else same.add(x); }
+  for (const x of I) { const r = !x.twin && l.find(r => r.pay === pyKey(x) && !used.has(r.id)); if (r) { x.dup = r; used.add(r.id); } }
+  for (const [x, r] of I.filter(x => !x.twin && !x.dup && x.date && +x.amt).flatMap(x => l.filter(r => !r.pay && r.date === x.date && Math.abs(r.amount - x.amt) < .005).map(r => [x, r])).sort((a, b) => Math.abs(pyT(a[1].date, hmOf(a[1])) - pyT(a[0].date, a[0].hm)) - Math.abs(pyT(b[1].date, hmOf(b[1])) - pyT(b[0].date, b[0].hm)))) if (!x.dup && !used.has(r.id)) { x.dup = r; used.add(r.id); }
+  const near1 = (r, x) => Math.abs(pyT(r.date, hmOf(r)) - pyT(x.date, x.hm));
+  for (const x of I) { x.like = !x.dup && !x.twin && x.date && +x.amt ? l.find(r => !r.pay && !used.has(r.id) && r.date === x.date && Math.abs(r.amount - x.amt) <= 1 && near1(r, x) <= 60 && !I.some(y => y !== x && !y.dup && y.date === x.date && Math.abs(r.amount - y.amt) <= 1 && near1(r, y) < near1(r, x))) : null; if (!x.set) x.in = !(x.dup || x.twin || x.back || !(+x.amt) || !x.date || !x.hm); }
+}
+const pyLine = x => `<b>${+x.amt ? cny(x.amt) : '金額なし'}</b>　${x.date ? `${+x.date.slice(5, 7)}/${+x.date.slice(8)}` : '日付なし'} ${esc(x.hm)}　${esc(x.cat)}<br>${esc(x.title === '滴滴出行' ? 'DiDi（配車）' : x.title)}`;
+const pyOne = (x, i) => `<div class="card tcard pyc" data-pi="${i}"><img class="crop" src="${x.cut}" alt="画像のこの支払いの部分">${x.dup ? `<p><span class="tag ok">登録ずみのようです</span> ${esc(hmOf(x.dup))} ${esc(x.dup.title || x.dup.memo.slice(0, 20) || spotName(x.dup) || x.dup.kind)} ${cny(x.dup.amount)}</p>` : x.twin ? '<p><span class="tag ok">ほかの画像と同じ支払いです</span></p>' : ''}${x.back ? '<p class="lerr">入金か返金のようなので、外してあります。</p>' : ''}${x.like ? `<p class="lerr">近い記録があります: ${esc(hmOf(x.like))} ${esc(x.like.title || x.like.memo.slice(0, 20) || spotName(x.like))} ${cny(x.like.amount)}</p>` : ''}${x.bad.length ? `<p class="lerr">${x.bad.join('と')}が読みにくい画像です。見比べてください。</p>` : ''}<p class="pyl" data-pl="${i}">${pyLine(x)}</p><details${x.bad.length || !(+x.amt) || !x.date || !x.hm ? ' open' : ''}><summary>直す</summary><div class="two"><label class="f">金額（元）<input data-pf="${i} amt" inputmode="decimal" value="${esc(x.amt)}"></label><label class="f">種類<select data-pf="${i} cat">${CATS.map(v => `<option${v === x.cat ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div><label class="f">名前<input data-pf="${i} title" value="${esc(x.title)}"></label><div class="two"><label class="f">日付<input type="date" data-pf="${i} date" value="${x.date}"></label><label class="f">時刻<input type="time" data-pf="${i} hm" value="${x.hm}"></label></div></details><div class="seg s3 gh py2">${[[1, '入れる'], [0, '入れない']].map(([v, t]) => `<button data-a="pyin" data-v="${i} ${v}" aria-pressed="${!!v === x.in}">${t}</button>`).join('')}</div></div>`;
+function pyDraw() {
+  const e = $('#gc'); if (!e || !PY) return; pyMatch(); const o = PY.items.map((x, i) => [x, i]), low = ([x]) => (x.dup || x.twin) && !x.set, a = o.filter(x => !low(x)), b = o.filter(low), rel = o.filter(([x]) => x.rel && !x.sure);
+  const was = e.querySelector('details')?.open; e.innerHTML = (rel.length ? `<label class="f">「今日」と出ている画面を撮った日<input type="date" id="pybase" value="${PY.base}"></label>` : '') + a.map(x => pyOne(...x)).join('') + (b.length ? `<details${was ? ' open' : ''}><summary>登録ずみのもの ${b.length}件（入れません）</summary>${b.map(x => pyOne(...x)).join('')}</details>` : ''); pyCount();
+}
+function pyCount() { const b = $('#ggo'); if (!b || !PY) return; const l = PY.items.filter(x => x.in); b.disabled = !l.length || PY.busy; b.textContent = PY.busy ? '読んでいます…' : l.length ? `${l.length}件、${cny(l.reduce((a, x) => a + (+x.amt || 0), 0))}を記録に足す` : PY.items.length ? '新しく足すものはありません' : '画像を貼るか選んでください'; }
+function payin() {
+  PY = { items: [], n: 0, base: clock().date }; yomiGet();
+  sheet('支払いの画面から足す', `<p>支付宝（アリペイ）か微信（ウィーチャット）の<b>支払いの一覧</b>のスクリーンショットを使います。まだ登録していない支出だけを足します。</p><div class="stack"><label class="btn go">カメラロールから選ぶ（何枚でも）<input type="file" id="gzf" accept="image/*" multiple></label><button class="btn" data-a="gpaste">コピーした画像を貼り付ける</button></div><p id="gs" class="sub" role="status" aria-live="polite" style="margin-top:8px">画像はこのiPhoneの中だけで読み、残しません。</p><div id="gc"></div>`, '<button class="btn save" data-a="pysave" id="ggo" disabled>画像を貼るか選んでください</button>', 'pay');
+}
+let pyq = [];
+async function pyread(files) {
+  const me = PY; pyq.push(...files); if (me.busy) return; me.busy = true; pyCount(); const say1 = t => { if (PY === me && $('#gs')) $('#gs').textContent = t; }, msg = []; let no = 0;
+  while (pyq.length && PY === me) {
+    const f = pyq.shift(), img = ++me.n; no++; say1(`${no}枚目を読んでいます。1枚に10秒ほどかかることがあります。`);
+    try {
+      const [base, sure] = await pyBase(f), c = await toCanvas(f); eyeW ||= yomiOpen(); eyeW.catch(() => { eyeW = null; }); const w = await limit(eyeW, 90000);
+      const n = await pyScan(c, w, sure ? base : me.base, x => { if (PY !== me) return; Object.assign(x, { img, sure }); me.items.push(x); say1(`${no}枚目を読んでいます。${me.items.filter(y => y.img === img).length}件見つかりました。`); });
+      if (!n) msg.push(`${no}枚目から支払いを見つけられませんでした。一覧の画面か確かめてください。`);
+    } catch (e) { console.warn(e); msg.push(e.say || `${no}枚目を読み取れませんでした。`); if (!e.say) yomiShut(); }
+    if (PY === me && sheetName === 'pay') pyDraw();
+  }
+  me.busy = false; if (PY !== me) { pyq = []; } yomiShut(); if (PY === me && sheetName === 'pay') { pyCount(); say1([...msg, me.items.some(x => x.in) ? '金額を画像と見比べてから、下のボタンを押してください。' : me.items.length ? '新しく足すものはありませんでした。' : ''].join('')); }
+}
+async function pysave() {
+  if (saving || !PY || PY.busy) return; const l = PY.items.filter(x => x.in); if (!l.length) return;
+  for (const x of l) { x.a = num(x.amt); if (!x.a) return toast('金額が空か、数字でないものがあります。'); if (!/^\d{4}-\d\d-\d\d$/.test(x.date) || !/^\d\d:\d\d/.test(x.hm)) return toast('日付か時刻が空のものがあります。'); }
+  saving = true; pyCount(); const add = [];
+  try {
+    const now = new Date().toISOString(); for (const x of l) add.push(setKey({ id: myId(), kind: x.cat === '食事' ? '食べた' : x.cat === '買い物' ? '買った' : '支出', cat: x.cat, date: x.date, hm: x.hm.slice(0, 5), title: x.title === '滴滴出行' ? 'DiDi（配車）' : cut(x.title, 60), amount: x.a, memo: '', place: '', pid: '', photos: [], pay: pyKey({ ...x, amt: x.a }), at: now, who: AU ? AU.who : '' }, pySpot(x)));
+    for (const r of add) await saveRec(r); PY = null; close(); S.tab = 'record'; S.rec = 'money'; render();
+    toast(`${add.length}件、${cny(add.reduce((a, r) => a + r.amount, 0))}を足しました。`, async () => { for (const r of add) { const y = R.find(q => q.id === r.id); if (y) { y.deleted = Date.now(); await put('records', y); } } changed(); setTimeout(purge, 12000); });
+  } finally { saving = false; if (PY) pyCount(); }
+}
+Object.assign(A, { payin, pysave, pyin: v => { const [i, n] = v.split(' '), x = PY.items[+i]; x.in = !!+n; x.set = true; const e = document.querySelector(`#gc [data-pi="${i}"]`); if (e) e.outerHTML = pyOne(x, +i); pyCount(); } });
+document.addEventListener('input', e => { const t = e.target; if (!PY || sheetName !== 'pay' || !t.dataset.pf) return; const [i, k] = t.dataset.pf.split(' '), x = PY.items[+i]; x[k] = t.value; if (k === 'amt') x.amt = num(t.value); const l = document.querySelector(`#gc [data-pl="${i}"]`); if (l) l.innerHTML = pyLine(x); if (!PY.busy) pyMatch(); pyCount(); });
+// 日付や金額を直したら、登録ずみかどうかも見直す
+document.addEventListener('change', e => { const t = e.target; if (!PY || sheetName !== 'pay') return; if (t.id === 'pybase' && t.value) { const n = Math.round((Date.parse(t.value) - Date.parse(PY.base)) / 864e5); PY.base = t.value; for (const x of PY.items) if (x.rel && !x.sure && x.date) x.date = new Date(Date.parse(x.date) + n * 864e5).toISOString().slice(0, 10); pyDraw(); } else if (/ (date|amt|hm)$/.test(t.dataset.pf || '') && !PY.busy) setTimeout(() => { if (PY && !$('#gc')?.contains(document.activeElement)) pyDraw(); }, 50); });
 
 /* ---------- ここから下は Tesseract.js（Apache License 2.0）https://github.com/naptha/tesseract.js 。中身は変えていない ---------- */
 /*! For license information please see tesseract.min.js.LICENSE.txt */
