@@ -65,6 +65,24 @@ function writeExif(b, when, pos) { // 元の情報は残し、足りない日時
 }
 
 /* ---------- 縮める ---------- */
+// 写真の縦横の比。並べる前に要るので、一度調べたら覚えておく（消えても調べ直せる）
+const AR = (() => { try { return JSON.parse(localStorage.getItem('tabimado-ar')) || {}; } catch (e) { return {}; } })();
+function jpgR(buf) {
+  const v = new DataView(buf.buffer || buf, buf.byteOffset || 0, buf.byteLength); let i = 2; if (v.byteLength < 12 || v.getUint16(0) !== 0xFFD8) return 0;
+  while (i + 9 < v.byteLength) { if (v.getUint8(i) !== 0xFF) return 0; const m = v.getUint8(i + 1); if (m === 0xFF) { i++; continue; } if (m >= 0xC0 && m <= 0xCF && ![0xC4, 0xC8, 0xCC].includes(m)) { const h = v.getUint16(i + 5), w = v.getUint16(i + 7); return h && w ? +(w / h).toFixed(3) : 0; } i += 2 + v.getUint16(i + 2); }
+  return 0;
+}
+let art = null, arn = 0;
+const arSet = (id, data) => { let r = 0; try { r = jpgR(data); } catch (e) {} if (!r || AR[id] === r) return; AR[id] = r; if (Math.abs(r - .75) > .02) arn++; clearTimeout(art); art = setTimeout(arShow, 250); };
+// 比が分かって並びが変わるときは、いま見ている所の高さを保って描き直す
+function arShow() {
+  try { localStorage.setItem('tabimado-ar', JSON.stringify(AR)); } catch (e) {} if (!arn || S.tab !== 'record') { arn = 0; return; }
+  if (press || !$('#pv').hidden || !$('#sheet').hidden || !$('#full').hidden || typing()) { art = setTimeout(arShow, 700); return; } arn = 0; const m = $('#main'), t = m.getBoundingClientRect().top + 76, key = e => e.dataset.v ? `.tl[data-v="${e.dataset.v}"]` : `[data-r="${e.dataset.r}"]`;
+  const e = [...m.querySelectorAll('.tl,.ev[data-r]')].find(e => e.getBoundingClientRect().bottom > t), y = e && e.getBoundingClientRect().top, live = new Set(urls.values()), had = new Map([...m.querySelectorAll('.pile img[src]')].filter(i => live.has(i.src)).map(i => [i.dataset.photo + (i.dataset.thumb || ''), i.src]));
+  render(true); m.querySelectorAll('.pile img').forEach(i => { const u = had.get(i.dataset.photo + (i.dataset.thumb || '')); if (u && !i.src) i.src = u; }); // 出ていた写真は消さずに引き継ぐ
+  const f = e && m.querySelector(key(e)); if (f) m.scrollTop += f.getBoundingClientRect().top - y;
+}
+async function arFill() { for (const p of new Set(recs().flatMap(r => r.photos))) if (!AR[p]) { const x = await get('photos', p).catch(() => null); if (x) arSet(p, x.data); } }
 async function small(file, max, q) {
   const url = URL.createObjectURL(file);
   try {
@@ -79,7 +97,7 @@ async function small(file, max, q) {
 }
 async function addPhoto(file) {
   const id = uid(viewer() ? 'w_ph' : 'ph'), data = await small(file, 1600, .82), thumb = await small(new Blob([data], { type: 'image/jpeg' }), 400, .75);
-  await put('photos', { id, data, thumb }); return id;
+  await put('photos', { id, data, thumb }); arSet(id, data); return id;
 }
 
 /* ---------- 訪問地の候補 ---------- */

@@ -344,16 +344,38 @@ const replies = r => r.part ? [] : R.filter(x => x.to && !x.ph && !x.deleted && 
 const evOne = r => `<div class="ev ${WC[r.who] || 'wa'}${r.id.startsWith('w_') ? ' yo' : ''}${isNew(r.id) ? ' new' : ''}" data-r="${r.id}"${nwAttr([r.id])}><button data-a="recopen" data-v="${r.id}">${r.to ? quote(r) : ''}<span class="evh"><b>${esc(r.to ? saidAt(r) : hmOf(r))}</b>${r.who ? `<i>${esc(nick(r.who))}</i>` : ''}${['ひとこと', '写真'].includes(r.kind) ? '' : `<span>${esc(r.kind)}</span>`}${r.priv ? '<span>自分だけ</span>' : ''}${isNew(r.id) ? '<em>新着</em>' : ''}</span>${r.title ? `<strong>${esc(r.title)}</strong>` : ''}${+r.amount ? `<span class="am">${cny(r.amount)}<small>約${yen(r.amount)}</small></span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}</button><button class="rpb" data-a="reply" data-v="${r.id}">返信</button></div>`;
 const ev = r => { const l = replies(r); return evOne(r) + (l.length ? `<div class="reps">${l.map(evOne).join('')}</div>` : ''); };
 const nwTile = (p, r) => nwAttr([r.id, ...talks(p).map(x => x.id)]);
-const grid = l => l.length ? `<div class="tls n${Math.min(3, l.length)}">${l.map(([p, r]) => `<button class="tl${nwTile(p, r) ? ' new' : ''}${isNew(r.id) ? ' neo' : ''}"${nwTile(p, r)} data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}"${l.length > 1 ? ' data-thumb="1"' : ''} alt="">${bub(p)}</button>`).join('')}</div>` : '';
 // 撮った順。近い時刻の写真は、紙の写真のように少しずつ傾けて重ねる
 const shotAt = ([p, r]) => r.pt && r.pt[p] || `${r.date}T${hmOf(r)}:00`;
 const inOrder = l => l.slice().sort((a, b) => shotAt(a).localeCompare(shotAt(b)));
-const tilt = id => { let h = 7; for (const c of id) h = h * 31 + c.charCodeAt(0) >>> 0; return 1 + h % 3; };
+// 番号から決める、いつ見ても変わらないばらつき（0〜1）
+const luck = (id, k) => { let h = 2166136261 ^ k * 7919; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+// アルバムに貼ったように並べる。縦横はそのまま、大きさと傾きは写真ごとに変える。数はすべて幅に対する％
 function pile(l) {
-  if (l.length < 2) return grid(l);
-  // 6枚までは2列、それより多いときは3列。畳まずに全部並べる。重なりは端だけにして、どの写真も見えるようにする
-  const n = l.length, per = n > 6 ? 3 : 2, rows = Math.ceil(n / per), w = per > 2 ? 36 : 51.5, step = w * .93, high = w + (rows - 1) * step + 5;
-  return `<div class="pile" style="aspect-ratio:${(100 / high).toFixed(3)}">${l.map(([p, r], i) => { const row = i / per | 0, m = Math.min(per, n - row * per), c = i % per, gap = (99 - w) / (per - 1), x = (100 - w - (m - 1) * gap) / 2 + c * gap; return `<button class="tl${nwTile(p, r) ? ' new' : ''}${isNew(r.id) ? ' neo' : ''}"${nwTile(p, r)} style="width:${w}%;left:${x.toFixed(1)}%;top:${((row * step + 1.5 + (c % 2) * 2) / high * 100).toFixed(1)}%;transform:rotate(${(i % 2 ? 1 : -1) * tilt(p)}deg)" data-a="pvopen" data-v="${p}" aria-label="${esc(hmOf(r) + ' ' + spotName(r))}の写真を大きく見る"><img data-photo="${p}" data-thumb="1" alt="">${bub(p)}</button>`; }).join('')}</div>`;
+  if (!l.length) return '';
+  const n = l.length, base = n < 5 ? 62 : n < 10 ? 52 : 40, G = n > 20 ? 9 : 7, OV = 5, all = [], q = l.map(([p, r]) => { const a = AR[p] || .75; return { p, r, a, f: .84 + .32 * luck(p, 1) }; });
+  // ときどき1枚だけ、まっすぐ横幅いっぱいに。7〜9枚に1枚、横どりを選びやすくする
+  if (n < 2) q[0].big = 1; else if (n > 3 || (n > 2 && luck(q[0].p, 7) < .4)) {
+    const sc = x => luck(x.p, 8) + (x.a >= 1 ? .5 : 0); let last = -1; // 前後に1枚だけ残る所は選ばない
+    for (let c = 0; c < n; c += G) { if (c && n - c < 4) break; let b = -1; for (let k = c; k < Math.min(n, c + G); k++) if (k - last !== 2 && k !== n - 2 && k - last > (c ? 1 : 0) && (b < 0 || sc(q[k]) > sc(q[b]))) b = k; if (b >= 0) { q[b].big = 1; last = b; } }
+  }
+  let y = 1.5, i = 0, end = 0;
+  while (i < n) {
+    if (q[i].big) { const x = q[i++], w = 95.7, h = w / x.a, t = end ? end + 1.5 : 1.5; all.push({ ...x, w, h, d: 0, l: 2.15, t }); end = t + h; y = end + 1.5; continue; }
+    const H = base * (.86 + .34 * luck(q[i].p, 2)), row = []; let sum = 0;
+    while (i < n && row.length < (n < 10 ? 3 : 4) && !q[i].big) { const x = q[i], w = Math.min(92, H * x.f * x.a), s2 = sum + w - (row.length ? OV : 0); if (row.length && Math.abs(s2 - 98) > Math.abs(sum - 98)) break; row.push({ ...x, w }); sum = s2; i++; }
+    if (i < n && !q[i].big && (i + 1 === n || q[i + 1].big)) { if (row.length < 3) { const x = q[i++]; row.push({ ...x, w: H * x.f * x.a }); } else { row.pop(); i--; } } // 次の段が1枚だけになるのを防ぐ
+    const only = row.length < 2, k = only ? Math.min(1.25, 92 / row[0].w, 66 * row[0].a / row[0].w) : Math.min(1.25, (98 + OV * (row.length - 1)) / row.reduce((a, x) => a + x.w, 0));
+    row.forEach(x => { x.w *= k; x.h = x.w / x.a; }); const rh = Math.max(...row.map(x => x.h)), tot = row.reduce((a, x) => a + x.w, 0) - OV * (row.length - 1);
+    let x0 = (100 - tot) * (only ? .2 + .6 * luck(row[0].p, 3) : .5);
+    row.forEach(x => {
+      const d = (luck(x.p, 4) < .5 ? -1 : 1) * (1 + (x.w > 55 ? 2.5 : 5.5) * luck(x.p, 5)), t = Math.abs(d) * Math.PI / 180, bw = x.w * Math.cos(t) + x.h * Math.sin(t), bh = x.h * Math.cos(t) + x.w * Math.sin(t);
+      const cx = Math.max(bw / 2, Math.min(100 - bw / 2, x0 + x.w / 2)), cy = y + bh / 2 + Math.max(0, rh - x.h) * luck(x.p, 6);
+      all.push({ ...x, d, l: cx - x.w / 2, t: cy - x.h / 2 }); end = Math.max(end, cy + bh / 2); x0 += x.w - OV;
+    });
+    y += rh * .95;
+  }
+  end += 1.5;
+  return `<div class="pile" style="aspect-ratio:${(100 / end).toFixed(4)}">${all.map(x => { const nw = nwTile(x.p, x.r); return `<button class="tl${nw ? ' new' : ''}${isNew(x.r.id) ? ' neo' : ''}${x.big ? ' big' : ''}"${nw} style="width:${x.big ? x.w + '%' : `calc(${x.w.toFixed(1)}% - 8px)`};aspect-ratio:${x.a};left:${x.l.toFixed(1)}%;top:${(x.t / end * 100).toFixed(2)}%;transform:rotate(${x.d.toFixed(1)}deg)" data-a="pvopen" data-v="${x.p}" aria-label="${esc(hmOf(x.r) + ' ' + spotName(x.r))}の写真を大きく見る"><img data-photo="${x.p}"${!x.big ? ' data-thumb="1"' : ''} alt="">${bub(x.p)}</button>`; }).join('')}</div>`;
 }
 function flow(l) {
   let out = '', t = [];
@@ -393,7 +415,7 @@ VIEW.record = () => {
   const top = headRow(seg + days), roll = rollN() ? `<div class="pad rollb"><button class="btn go2 ed" data-a="roll">カメラロールへまとめて保存（${rollN()}枚）</button></div>` : '';
   const kd = S.rday || [...new Set(list.map(dayR))].filter(d => dayOf(d)).sort().pop() || '', kb = S.rec === 'all' && dayOf(kd) && visited(kd).l.length ? `<div class="pad ed kob"><button class="btn go2" data-a="koutei" data-v="${kd}">${+kd.slice(5, 7)}/${+kd.slice(8)}の工程を記録に合わせる</button><p class="sub">「今日」の予定を、実際に行った場所と時刻に直します。</p></div>` : '';
   const more = `<div class="pad ed"><button class="lnk" data-a="recnew">時刻や金額をくわしく入れる</button></div>${roll}${kb}${nwp}`;
-  if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + roll + ([...new Set(o.map(dayR))].map(d => { const g = o.filter(r => dayR(r) === d); return dayHead(d, g) + grid(ph(g)).replace('class="tls', 'class="tls all'); }).join('') || '<p class="pad">まだ写真がありません。</p>') + nwp; }
+  if (S.rec === 'photo') { const o = line(l), ph = g => inOrder(g.flatMap(r => r.photos.map(p => [p, r]))); pvl = ph(o).map(([p, r]) => [p, r.id]); return top + roll + ([...new Set(o.map(dayR))].map(d => { const g = o.filter(r => dayR(r) === d); return dayHead(d, g) + `<div class="pad">${pile(ph(g))}</div>`; }).join('') || '<p class="pad">まだ写真がありません。</p>') + nwp; }
   return top + (viewer() ? nowBox() : '') + (l.some(r => r.photos.length) && !R.some(r => r.ph) ? '<p class="pad sub">写真を長押しすると、コメントを付けられます。</p>' : '') + (l.length ? story(l) : `<div class="pad"><p><b>${list.length ? 'この日の記録はまだありません。' : 'まだ記録がありません。'}</b></p><p>${viewer() ? '写真を長押しすると、コメントを付けられます。届くと、ここに時刻の順で並びます。下の欄から、ふたりにひとこと送れます。' : '下の欄に書いて「残す」を押すだけです。キーボードのマイクを押すと、話して書けます。「香水 88元」のように書くと、買い物の合計にも入ります。'}</p></div>`) + more;
 };
 function money(list) {

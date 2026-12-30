@@ -176,7 +176,7 @@ function fetchPhoto(p) { // 相手の写真を取って、このiPhoneにも残�
     const r = await api('/storage/v1/object/authenticated/photos/' + p + '.jpg', { raw: true }, 90000);
     if (!r.ok) { if (/not_found|"404"/.test(r.body) || r.status === 404) { none.add(p); for (const x of R) if (!x.deleted && x.photos.includes(p) && x.who && x.who !== AU.who) (Y.late ||= {})[x.id] = 1; } miss.set(p, Date.now() + 20000); return null; } none.delete(p);
     const x = { id: p, data: r.body }; try { x.thumb = await small(new Blob([r.body], { type: 'image/jpeg' }), 400, .75); } catch (e) {}
-    await put('photos', x); return x;
+    await put('photos', x); arSet(p, x.data); return x;
   })().catch(() => { miss.set(p, Date.now() + 20000); return null; }).finally(() => getting.delete(p)));
   return getting.get(p);
 }

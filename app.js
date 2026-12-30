@@ -634,7 +634,7 @@ const num = s => { const n = String(s).replace(/[０-９．]/g, c => String.from
 const urls = new Map();
 async function photoURL(id, thumb) {
   const k = thumb ? id + '/t' : id;
-  if (!urls.has(k)) { const p = await get('photos', id) || await fetchPhoto(id); if (!p) return ''; if (!urls.has(k)) urls.set(k, URL.createObjectURL(new Blob([thumb && p.thumb || p.data], { type: 'image/jpeg' }))); }
+  if (!urls.has(k)) { const p = await get('photos', id) || await fetchPhoto(id); if (!p) return ''; if (!AR[id]) arSet(id, p.data); if (!urls.has(k)) urls.set(k, URL.createObjectURL(new Blob([thumb && p.thumb || p.data], { type: 'image/jpeg' }))); }
   return urls.get(k);
 }
 const drop = id => { const u = urls.get(id); if (u) { urls.delete(id); setTimeout(() => URL.revokeObjectURL(u), 1000); } };
@@ -864,7 +864,7 @@ async function worker() {
     U = { ...U, ...await get('kv', 'user') };
     setDays(); R = await all('records');
     await startSync();
-    await purge(0);
+    await purge(0); arFill().catch(() => {});
   } catch (e) { console.error(e); $('#main').innerHTML = `<div class="pad"><h2>開けませんでした</h2><p>一度アプリを閉じて、もう一度開いてください。だめなときは、しおりの画像を使ってください。</p></div>`; return; }
   S.day = dayOf(today()) ? today() : today() > D.days[D.days.length - 1].date ? D.days[D.days.length - 1].date : D.days[0].date;
   if (viewer()) A.tab('record'); else render();
