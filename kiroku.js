@@ -79,9 +79,9 @@ const canEdit = r => !viewer() || (r.id.startsWith('w_') && r.who === AU.who);
 const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const qfoot = () => `<div class="qb"><p id="ship" role="status" hidden></p><div id="qtop"></div><div class="qi"><label class="qx" aria-label="撮った写真を選ぶ">${icon('<rect class="f" x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="M4 17l5-4 3.500 2.500L16 11l4.500 4.500"/>')}<input type="file" id="fpick" accept="image/*" multiple></label><label class="qx ed" aria-label="いま撮る">${icon(ICON.record)}<input type="file" id="fshoot" accept="image/*" capture="environment"></label><textarea id="qt" rows="1" aria-label="ひとこと" placeholder="${viewer() ? 'ふたりにひとこと' : 'ひとこと'}">${esc(S.q || '')}</textarea><button class="qgo" data-a="qsend">残す</button></div></div>`;
 function qtop() {
-  const e = $('#qtop'); if (!e) return; const to = S.to && liveRec(S.to); if (!to) S.to = null; const c = cur(), t = (S.q || '').trim(), x = qread(), re = S.re && R.find(r => r.id === S.re && !r.deleted); if (S.re && !re) S.re = null;
+  const e = $('#qtop'); if (!e) return; const to = S.to && liveRec(S.to); if (!to) S.to = null; const c = cur(), t = (S.q || '').trim(), x = qread(); let re = S.re && R.find(r => r.id === S.re && !r.deleted); if (S.re && (!re || Date.now() - S.ret > 6e5)) { S.re = null; re = null; }
   const was = e.querySelector('.cands'), left = was && S.cv === c.v ? was.scrollLeft : null, lk = e.querySelector('.qk')?.scrollLeft || 0;
-  e.innerHTML = (to ? `<div class="qre"><span><b>${esc(nick(to.who))}</b>「${esc(gist(to, 20))}」に返信</span><button data-a="reply" data-v="">やめる</button></div>` : re ? `<div class="qre"><span><b>${esc(hmOf(re))}　${esc(spotName(re) || '移動中など')}</b> にひとこと差し込む</span><button data-a="qre" data-v="">やめる</button></div>`
+  e.innerHTML = (to ? `<div class="qre"><span><b>${esc(nick(to.who))}</b>「${esc(gist(to, 20))}」に返信</span><button data-a="reply" data-v="">やめる</button></div>` : re ? `<div class="qre"><span><b>${reNow(re) ? '' : esc(hmOf(re)) + '　'}${esc(spotName(re) || '移動中など')}</b> に${reNow(re) ? 'いまの時刻でひとこと' : 'ひとこと差し込む'}</span><button data-a="qre" data-v="">やめる</button></div>`
     : viewer() ? '' : `<div class="cands"><button class="cand arr" data-a="arrive"${c.v ? '' : ' disabled'}><b>着いた</b></button>${c.l.map(o => cbtn(o, 'qpid', o.v === c.v)).join('')}<button class="cand" data-a="where" data-v=""><b>ほかの場所</b></button></div>`)
     + (MONEY.test(t) && !viewer() && !to ? `<div class="qk">${QK.map(([k, n], i) => `<button data-a="qk" data-v="${i}" aria-pressed="${n ? x.amount !== '' && x.cat === n : x.amount === ''}">${n || '金額にしない'}</button>`).join('')}${x.amount !== '' ? `<b>${cny(x.amount)}<small>約${yen(x.amount)}</small></b>` : ''}</div>` : '');
   const l = e.querySelector('.cands'); if (l) { const b = [...l.querySelectorAll('[data-a=qpid]')].find(x => x.dataset.v === c.top); l.scrollLeft = left ?? (b ? b.offsetLeft - l.querySelector('.arr').offsetWidth - 8 : 0); } const k = e.querySelector('.qk'); if (k) k.scrollLeft = lk;
@@ -90,10 +90,16 @@ function qtop() {
 const qgrow = () => { const t = $('#qt'); if (t) { t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight + 4) + 'px'; } };
 const qkeep = () => { try { S.q ? localStorage.setItem('tabimado-q', S.q) : localStorage.removeItem('tabimado-q'); } catch (e) {} };
 const qclear = () => { S.q = ''; S.qk = null; qkeep(); if ($('#qt')) $('#qt').value = ''; qgrow(); };
+// 「ここにひとこと」の相手がその日の最後の場所なら、いまの時刻で残す。あとで別の場所へ動いていれば、その場面に差し込む
+const reNow = re => {
+  const n = clock(), d = tday(n.date, n.hm); if (dayR(re) !== d) return false;
+  const l = line(recMain().filter(r => dayR(r) === d)), at = l.findIndex(r => r.id === re.id), home = r => r.id.startsWith('w_'), k = r => spotKey(spot(r) ? { pid: spot(r).id } : r);
+  const base = l.slice(0, at + 1).filter(r => !home(r)).pop(); return at >= 0 && l.slice(at + 1).every(r => home(r) || (base && k(r) === k(base)));
+};
 async function post(o, text) {
-  const c = cur(), to = S.to && liveRec(S.to), re = to || S.re && R.find(r => r.id === S.re), r = { id: myId(), kind: 'ひとこと', cat: 'その他', date: c.date, hm: c.hm, title: '', amount: '', place: '', pid: '', memo: '', photos: [], at: new Date().toISOString(), who: AU ? AU.who : '', ...o };
+  const c = cur(), to = S.to && liveRec(S.to), at0 = !to && S.re && liveRec(S.re), now = at0 && reNow(at0), re = to || !now && at0, r = { id: myId(), kind: 'ひとこと', cat: 'その他', date: c.date, hm: c.hm, title: '', amount: '', place: '', pid: '', memo: '', photos: [], at: new Date().toISOString(), who: AU ? AU.who : '', ...o };
   if (re) { Object.assign(r, { date: re.date, hm: hmOf(re), ...(to ? { to: to.id, ...(to.priv ? { priv: true } : {}) } : { re: re.id }) }); setKey(r, spotKey(re)); }
-  else if (!viewer()) { setKey(r, c.v); if (fresh()) r.near = nearby(S.me.at); }
+  else if (!viewer()) { setKey(r, now && !at0.id.startsWith('w_') ? spotKey(at0) : c.v); if (fresh()) r.near = nearby(S.me.at); }
   await saveRec(r); if (!re) { S.end = true; if (S.rday) S.rday = dayR(r); } S.re = S.to = null; if (S.rec !== 'all') S.rec = 'all';
   render(true); if (re) $(`[data-r="${r.id}"]`)?.scrollIntoView({ block: 'center' });
   toast(text, async () => { r.deleted = Date.now(); await put('records', r); changed(); setTimeout(purge, 12000); }); return r;
@@ -174,11 +180,20 @@ async function kogo() {
   toast(`${md(day)}の工程を、記録に合わせました。`, async () => { Object.assign(U.edits, was); for (const x of U.items) if (add.some(a => a.id === x.id)) x.deleted = Date.now(); await saveU(); });
 }
 
+// 行き先にない場所として名前を入れたもの。3人の記録から集め、新しい順に並べる。記録の前に選んだだけの名前は、このiPhoneで覚えておく
+let NM = {}; try { NM = JSON.parse(localStorage.getItem('tabimado-nm')) || {}; } catch (e) {}
+function named() {
+  const o = new Map(), put1 = (n, d, t) => { if (!n || places().some(p => p.ja === n || short(p.ja) === n)) return; const e = o.get(n); if (!e || d > e.d) o.set(n, { n, d, t }); };
+  for (const n in NM) put1(n, NM[n], ''); for (const r of R) if (!r.deleted && !r.ph && !r.to && r.place && !place(r.pid)) put1(r.place, r.date + hmOf(r), dayR(r));
+  return [...o.values()].sort((a, b) => b.d.localeCompare(a.d));
+}
 function wfind() {
-  const q = ($('#wq')?.value || '').trim().toLowerCase(), l = places().filter(p => !q || [p.ja, p.zh, p.city, p.type].join(' ').toLowerCase().includes(q)).slice(0, q ? 30 : 8);
-  if ($('#wr')) $('#wr').innerHTML = l.map(p => cbtn({ v: p.id, why: [p.city + '・' + (p.type || '')] }, 'wset', false)).join('') || '<p class="sub">見つかりません。</p>';
+  const q = ($('#wq')?.value || '').trim().toLowerCase(), hit = l => !q || l.join(' ').toLowerCase().includes(q), lk = links();
+  const a = named().filter(x => hit([x.n, lk[x.n]?.zh || ''])).slice(0, q ? 30 : 8), l = places().filter(p => hit([p.ja, p.zh, p.city, p.type])).slice(0, q ? 30 : 8);
+  if ($('#wr')) $('#wr').innerHTML = [...a.map(x => cbtn({ v: '=' + x.n, why: [x.t ? `前に入れた名前・${+x.t.slice(5, 7)}/${+x.t.slice(8)}` : '前に入れた名前'] }, 'wset', false)), ...l.map(p => cbtn({ v: p.id, why: [p.city + '・' + (p.type || '')] }, 'wset', false))].join('') || '<p class="sub">見つかりません。</p>';
 }
 async function wset(v) {
+  if (v && v[0] === '=' && !(S.wids || []).length) { const n = clock(); NM[v.slice(1)] = n.date + n.hm; try { localStorage.setItem('tabimado-nm', JSON.stringify(NM)); } catch (e) {} }
   const ids = S.wids || [], was = []; if (!ids.length) { S.pick = { v, date: tnow(), t: Date.now() }; await setNot(tnow(), v, false); }
   if (ids.length && (S.wph || []).length) return wsetPh(ids, S.wph, v);
   const l = ids.map(liveRec).filter(Boolean); for (const r of [...l]) l.push(...replies(r).filter(x => !l.includes(x)));
@@ -336,12 +351,14 @@ const WC = { 本人: 'wa', 娘: 'wb', 妻: 'wc' };
 // 返信。to に相手の番号を持つ。日付と時刻は相手に合わせてあるので、画面には書いた時刻(at)を出す
 const liveRec = id => R.find(x => x.id === id && !x.deleted);
 const saidAt = r => { const c = clock(new Date(r.at)); return (c.date === r.date ? '' : `${+c.date.slice(5, 7)}/${+c.date.slice(8)} `) + c.hm; };
+// 差し込んだひとことは、並ぶ所は元の場面のまま、書いた時刻を出す。時刻を自分で直したものは、直した時刻を出す
+const inserted = r => { const x = r.re && !+r.amount && !r.photos.length && liveRec(r.re); return !!x && x.date === r.date && hmOf(x) === hmOf(r); };
 const gist = (r, n) => cutS(r.title || r.memo || (+r.amount ? cny(r.amount) : '写真'), n);
 const quote = r => { const x = liveRec(r.to); return `<span class="rq ${x ? WC[x.who] || 'wa' : ''}">${x ? `<i>${esc(nick(x.who))}</i>「${esc(gist(x, 14))}」への返信` : `消えた${r.ph ? 'コメント' : 'ひとこと'}への返信`}</span>`; };
 // いちばん上のひとこと。相手が消えたときや、返信に写真や金額を足したときは、ふつうの記録として並べる
 const rootOf = r => { let x = r; const seen = new Set(); while (x.to && !x.photos.length && !+x.amount && !seen.has(x.id)) { seen.add(x.id); const y = liveRec(x.to); if (!y || y.ph) break; x = y; } return x === r ? null : x; };
 const replies = r => r.part ? [] : R.filter(x => x.to && !x.ph && !x.deleted && rootOf(x)?.id === r.id).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-const evOne = r => `<div class="ev ${WC[r.who] || 'wa'}${r.id.startsWith('w_') ? ' yo' : ''}${isNew(r.id) ? ' new' : ''}" data-r="${r.id}"${nwAttr([r.id])}><button data-a="recopen" data-v="${r.id}">${r.to ? quote(r) : ''}<span class="evh"><b>${esc(r.to ? saidAt(r) : hmOf(r))}</b>${r.who ? `<i>${esc(nick(r.who))}</i>` : ''}${['ひとこと', '写真'].includes(r.kind) ? '' : `<span>${esc(r.kind)}</span>`}${r.priv ? '<span>自分だけ</span>' : ''}${isNew(r.id) ? '<em>新着</em>' : ''}</span>${r.title ? `<strong>${esc(r.title)}</strong>` : ''}${+r.amount ? `<span class="am">${cny(r.amount)}<small>約${yen(r.amount)}</small></span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}</button><button class="rpb" data-a="reply" data-v="${r.id}">返信</button></div>`;
+const evOne = r => `<div class="ev ${WC[r.who] || 'wa'}${r.id.startsWith('w_') ? ' yo' : ''}${isNew(r.id) ? ' new' : ''}" data-r="${r.id}"${nwAttr([r.id])}><button data-a="recopen" data-v="${r.id}">${r.to ? quote(r) : ''}<span class="evh"><b>${esc(r.to || inserted(r) ? saidAt(r) : hmOf(r))}</b>${r.who ? `<i>${esc(nick(r.who))}</i>` : ''}${['ひとこと', '写真'].includes(r.kind) ? '' : `<span>${esc(r.kind)}</span>`}${r.priv ? '<span>自分だけ</span>' : ''}${isNew(r.id) ? '<em>新着</em>' : ''}</span>${r.title ? `<strong>${esc(r.title)}</strong>` : ''}${+r.amount ? `<span class="am">${cny(r.amount)}<small>約${yen(r.amount)}</small></span>` : ''}${r.memo ? `<span class="mm">${esc(r.memo)}</span>` : ''}</button><button class="rpb" data-a="reply" data-v="${r.id}">返信</button></div>`;
 const ev = r => { const l = replies(r); return evOne(r) + (l.length ? `<div class="reps">${l.map(evOne).join('')}</div>` : ''); };
 const nwTile = (p, r) => nwAttr([r.id, ...talks(p).map(x => x.id)]);
 // 撮った順。近い時刻の写真は、紙の写真のように少しずつ傾けて重ねる
@@ -427,7 +444,7 @@ function money(list) {
 /* ---------- 押したとき ---------- */
 Object.assign(A, {
   qsend: async () => { const t = (S.q || '').trim(); if (!t) return; const x = S.to ? { memo: t, amount: '' } : qread(); qclear(); qtop(); await post(x, x.amount !== '' ? `${cny(x.amount)}を残しました。` : S.to ? '返信しました。' : '残しました。'); },
-  arrive: async () => { S.to = null; const v = cur().v, l = line(recMain().filter(r => !r.id.startsWith('w_'))).pop(); if (!v) return; if (l && l.memo === '着きました' && spotKey(l) === v && Date.now() - Date.parse(l.at) < 6e5) return toast('もう残してあります。'); await post({ memo: '着きました' }, `「${keyName(v)}」に着いたと残しました。`); },
+  arrive: async () => { S.to = S.re = null; const v = cur().v, l = line(recMain().filter(r => !r.id.startsWith('w_'))).pop(); if (!v) return; if (l && l.memo === '着きました' && spotKey(l) === v && Date.now() - Date.parse(l.at) < 6e5) return toast('もう残してあります。'); await post({ memo: '着きました' }, `「${keyName(v)}」に着いたと残しました。`); },
   qpid: v => { S.pick = { v: v === cur().v ? '' : v, date: tnow(), t: Date.now() }; qtop(); },
   qk: v => { S.qk = QK[+v]; qtop(); },
   talk: v => { pvclose(); talk(v); $('#ct')?.focus(); },
@@ -436,13 +453,13 @@ Object.assign(A, {
   reply: v => { S.to = v || null; S.re = null; if (!v) return qtop(); close(); if (S.tab !== 'record') { S.tab = 'record'; const x = rootOf(liveRec(v)) || liveRec(v); if (S.rday) S.rday = dayR(x); S.rec = 'all'; render(); $(`[data-r="${v}"]`)?.scrollIntoView({ block: 'center' }); } else qtop(); $('#qt')?.focus(); },
   nwgo: nwGo,
   creply: v => { S.cto = v || null; cq(); $('#ct')?.focus(); },
-  qre: v => { S.to = null; S.re = v || null; qtop(); if (v) $('#qt')?.focus(); },
+  qre: v => { S.to = null; S.re = v || null; S.ret = Date.now(); qtop(); if (v) $('#qt')?.focus(); },
   where: v => where(v ? v.split(' ') : []), wph, koutei, kogo, pwhere: v => { const r = holder(v); if (!r || !canEdit(r)) return; pvclose(); where([r.id], [v]); }, wset, wname: () => { const t = val('wn'); return t ? wset('=' + t) : toast('名前を入れてください。'); },
   lopen: () => lopen(), lset, lgo: async () => { if (!val('ln')) return toast('名前を入れてください。'); await lset(); S.rday = ''; await A.arrive(); $('#main').scrollTop = 1e9; }, lshow, ladd,
   lpaste: async () => { try { const t = await navigator.clipboard.readText(); if (!t.trim()) return toast('コピーしたものがありません。'); if (!$('#lt')) return; $('#lt').value = t; for (const i of ['ln', 'la']) $('#' + i).value = ''; lread(); } catch (e) { $('#lt')?.focus(); toast('下の欄を長押しして貼ってください。'); } },
   fp: v => { $('#fpid').value = v[0] === '=' ? '' : v; $('#fplace').value = v[0] === '=' ? v.slice(1) : ''; readForm(); document.querySelectorAll('#sheet .cand').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'qt' && !viewer() && !S.re && !S.to && MAPURL.test(e.target.value)) { const t = e.target.value; qclear(); qtop(); e.target.blur(); S.wids = []; return lopen(t); } if (e.target.id === 'qt') { S.q = e.target.value; if (!MONEY.test(S.q)) S.qk = null; qkeep(); qgrow(); qtop(); } if (e.target.id === 'wq') wfind(); if (e.target.id === 'lt') { clearTimeout(lread.t); lread.t = setTimeout(() => $('#lt') && lread(), 300); } if (e.target.id === 'ct') { e.target.style.height = 'auto'; e.target.style.height = Math.min(132, e.target.scrollHeight + 4) + 'px'; } });
+document.addEventListener('input', e => { if (e.target.id === 'qt' && !viewer() && !S.re && !S.to && MAPURL.test(e.target.value)) { const t = e.target.value; qclear(); qtop(); e.target.blur(); S.wids = []; return lopen(t); } if (e.target.id === 'qt') { S.q = e.target.value; if (Date.now() - S.ret > 6e5) S.re = null; S.ret = Date.now(); if (!MONEY.test(S.q)) S.qk = null; qkeep(); qgrow(); qtop(); } if (e.target.id === 'wq') wfind(); if (e.target.id === 'lt') { clearTimeout(lread.t); lread.t = setTimeout(() => $('#lt') && lread(), 300); } if (e.target.id === 'ct') { e.target.style.height = 'auto'; e.target.style.height = Math.min(132, e.target.scrollHeight + 4) + 'px'; } });
 // 下のボタンを押してもキーボードを閉じない
 document.addEventListener('mousedown', e => { if (e.target.closest('.qb') && e.target.id !== 'qt') e.preventDefault(); });
 // 書いている間は下の並びをかくし、キーボードの上にぴったり収める
