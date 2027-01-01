@@ -581,7 +581,7 @@ const flEnd = e => {
 };
 document.addEventListener('touchstart', e => {
   const t = e.touches[0], el = e.target.nodeType === 1 ? e.target : e.target.parentElement;
-  fl = !D || e.touches.length > 1 || el.closest('input,textarea,select,canvas,audio,video') || slides(el) ? null : { x: t.clientX, y: t.clientY, t: e.timeStamp };
+  fl = !D || e.touches.length > 1 || el.closest('input,textarea,select,canvas,audio,video,#jo') || slides(el) ? null : { x: t.clientX, y: t.clientY, t: e.timeStamp };
   // 同期で画面が描き直されると、押した部品が消えて document まで届かない。部品そのもので受ける
   if (fl) e.target.addEventListener('touchend', flEnd, { passive: false, once: true });
 }, { passive: true });
@@ -869,7 +869,7 @@ async function worker() {
   S.day = dayOf(today()) ? today() : today() > D.days[D.days.length - 1].date ? D.days[D.days.length - 1].date : D.days[0].date;
   if (viewer()) A.tab('record'); else render();
   loadPics().catch(e => console.warn(e));
-  net(); sync();
+  net(); sync(); if (location.hash === '#joei') joOpen();
   navigator.storage?.persist?.().catch(() => {});
   worker().catch(e => { console.error(e); S.offline = '電波なしで開く用意ができていません。電波のある所で開き直してください。'; if (S.tab === 'ready') render(true); });
 })();
